@@ -18,6 +18,7 @@ const productRoutes = require("./routes/products");
 const uploadRoutes = require("./routes/uploads");
 const Product = require("./models/Product");
 const { mountSeoRoutes } = require("./seo");
+const { resolveAssetCaseInsensitive } = require("./assetFallback");
 
 async function start() {
   await connectDb();
@@ -207,6 +208,15 @@ async function start() {
       },
     })
   );
+  // Fallback for browsers that cached an earlier lowercase 301 on /assets/* (Linux is case-sensitive)
+  app.get("/assets/*", (req, res, next) => {
+    const found = resolveAssetCaseInsensitive(path.join(root, "assets"), req.path);
+    if (!found) return next();
+    if (/\.(css|js|png|jpe?g|webp|gif|svg|ico|woff2?)$/i.test(found)) {
+      res.setHeader("Cache-Control", "public, max-age=86400");
+    }
+    return res.sendFile(found);
+  });
 
   app.get(["/admin", "/admin/"], (_req, res) => {
     res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");

@@ -15,6 +15,7 @@ const { requireAdmin, setAdminCookie, clearAdminCookie } = require("../src/middl
 const { readCustomerToken } = require("../src/middleware/customerAuth");
 const { mountSeoRoutes } = require("../src/seo");
 const { getPublicCatalog, invalidateCatalogCache } = require("../src/catalogCache");
+const { resolveAssetCaseInsensitive } = require("../src/assetFallback");
 const authRoutes = require("../src/routes/auth");
 const productRoutes = require("../src/routes/products");
 const specialRoutes = require("../src/routes/special");
@@ -249,6 +250,34 @@ test("products /meta/categories returns 9 custom SVG categories without emoji ic
       data.categories.map((c) => c.icon),
       ["all", "produce", "squash", "oilPress", "chilli", "honey", "milkBottle", "walnut", "kalakand"]
     );
+  } finally {
+    await srv.close();
+  }
+});
+
+test("resolveAssetCaseInsensitive resolves lowercase cached /assets/ URLs safely", async () => {
+  const path = require("path");
+  const assetsRoot = path.join(__dirname, "../../assets");
+  assert.ok(resolveAssetCaseInsensitive(assetsRoot, "/assets/all%20products%20flyer.jpg"));
+  assert.ok(resolveAssetCaseInsensitive(assetsRoot, "/assets/choose%20better%20eat%20better.jpeg"));
+  assert.ok(resolveAssetCaseInsensitive(assetsRoot, "/assets/bilona%20a2%20desi%20cow%20ghee.jpeg"));
+  assert.ok(resolveAssetCaseInsensitive(assetsRoot, "/assets/cold%20pressed%20oils.jpeg"));
+  assert.ok(resolveAssetCaseInsensitive(assetsRoot, "/assets/bulk%20order.jpg"));
+  assert.equal(resolveAssetCaseInsensitive(assetsRoot, "/assets/.DS_Store"), null);
+  assert.equal(resolveAssetCaseInsensitive(assetsRoot, "/assets/../.env"), null);
+  assert.equal(resolveAssetCaseInsensitive(assetsRoot, "/assets/nonexistent.jpg"), null);
+
+  const app = express();
+  app.get("/assets/*", (req, res, next) => {
+    const found = resolveAssetCaseInsensitive(assetsRoot, req.path);
+    return found ? res.sendFile(found) : next();
+  });
+  const srv = await startTestServer(app);
+  try {
+    const r = await fetch(`${srv.base}/assets/all%20products%20flyer.jpg`);
+    assert.equal(r.status, 200);
+    const missing = await fetch(`${srv.base}/assets/does-not-exist.jpg`);
+    assert.equal(missing.status, 404);
   } finally {
     await srv.close();
   }
