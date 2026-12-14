@@ -182,7 +182,13 @@ async function start() {
     res.sendFile(path.join(root, "assets", "favicon-48.png"));
   });
   app.use((req, res, next) => {
-    if (/[A-Z]/.test(req.path)) {
+    // Only lowercase HTML / page URLs — never rewrite /assets/* paths whose filenames have capitals (Linux is case-sensitive)
+    if (
+      (req.method === "GET" || req.method === "HEAD") &&
+      !req.path.startsWith("/assets/") &&
+      (path.extname(req.path) === "" || /\.html$/i.test(req.path)) &&
+      /[A-Z]/.test(req.path)
+    ) {
       const q = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
       return res.redirect(301, req.path.toLowerCase() + q);
     }

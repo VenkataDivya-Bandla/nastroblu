@@ -253,3 +253,32 @@ test("products /meta/categories returns 9 custom SVG categories without emoji ic
     await srv.close();
   }
 });
+
+test("uppercase URL redirect applies to HTML pages without lowercasing /assets/ image filenames", async () => {
+  const path = require("path");
+  const app = express();
+  app.use((req, res, next) => {
+    if (
+      (req.method === "GET" || req.method === "HEAD") &&
+      !req.path.startsWith("/assets/") &&
+      (path.extname(req.path) === "" || /\.html$/i.test(req.path)) &&
+      /[A-Z]/.test(req.path)
+    ) {
+      const q = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
+      return res.redirect(301, req.path.toLowerCase() + q);
+    }
+    next();
+  });
+  app.use(express.static(path.join(__dirname, "../..")));
+  const srv = await startTestServer(app);
+  try {
+    const htmlRedir = await fetch(`${srv.base}/ACCOUNT.HTML?next=cart`, { redirect: "manual" });
+    assert.equal(htmlRedir.status, 301);
+    assert.equal(htmlRedir.headers.get("location"), "/account.html?next=cart");
+
+    const assetRes = await fetch(`${srv.base}/assets/All%20products%20flyer.jpg`, { redirect: "manual" });
+    assert.equal(assetRes.status, 200);
+  } finally {
+    await srv.close();
+  }
+});
