@@ -113,9 +113,19 @@ async function loadCustomerFromToken(token) {
   return customer;
 }
 
-function setCustomerCookie(res, token) {
-  const isProd =
-    config.nodeEnv === "production";
+function isHttps(req) {
+  return Boolean(
+    req &&
+      (req.secure ||
+        String((req.headers && req.headers["x-forwarded-proto"]) || "")
+          .split(",")[0]
+          .trim()
+          .toLowerCase() === "https")
+  );
+}
+
+function setCustomerCookie(res, token, req) {
+  const secure = req ? isHttps(req) : config.nodeEnv === "production";
 
   const parts = [
     `${COOKIE_NAME}=${encodeURIComponent(token)}`,
@@ -125,7 +135,7 @@ function setCustomerCookie(res, token) {
     `Max-Age=${7 * 24 * 60 * 60}`,
   ];
 
-  if (isProd) {
+  if (secure) {
     parts.push("Secure");
   }
 
@@ -135,9 +145,8 @@ function setCustomerCookie(res, token) {
   );
 }
 
-function clearCustomerCookie(res) {
-  const isProd =
-    config.nodeEnv === "production";
+function clearCustomerCookie(res, req) {
+  const secure = req ? isHttps(req) : config.nodeEnv === "production";
 
   const parts = [
     `${COOKIE_NAME}=`,
@@ -147,7 +156,7 @@ function clearCustomerCookie(res) {
     "Max-Age=0",
   ];
 
-  if (isProd) {
+  if (secure) {
     parts.push("Secure");
   }
 
@@ -181,7 +190,7 @@ async function requireCustomer(req, res, next) {
       err
     );
 
-    clearCustomerCookie(res);
+    clearCustomerCookie(res, req);
 
     return res.status(401).json({
       error: "Invalid or expired session",

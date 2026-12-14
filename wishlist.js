@@ -45,12 +45,6 @@
   }
 
   async function refresh() {
-    if (!getToken()) {
-      ids = {};
-      loaded = true;
-      paint();
-      return [];
-    }
     try {
       var res = await fetch(API + "/ids", {
         credentials: "include",
@@ -78,10 +72,6 @@
 
   async function toggle(slug) {
     if (!slug) return null;
-    if (!getToken()) {
-      window.location.href = loginUrl(slug);
-      return null;
-    }
     var res = await fetch(API + "/toggle/" + encodeURIComponent(slug), {
       method: "POST",
       credentials: "include",

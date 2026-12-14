@@ -4,6 +4,7 @@
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
  <title>Build Your Own Hamper | Nastro Blu Hyderabad</title>
+ <link rel="canonical" href="https://nastroblu.in/hamper-builder.html" />
  <meta name="description" content="Build your own Nastro Blu gift hamper from naturally grown pantry products." />
  <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png" />
   <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48.png" />
@@ -11,8 +12,9 @@
  <link rel="preconnect" href="https://fonts.googleapis.com" />
  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
- <link rel="stylesheet" href="styles.css?v=20261023" />
- <link rel="stylesheet" href="hampers.css?v=9" />
+ <link rel="stylesheet" href="styles.css?v=20261214b" />
+ <script src="catalog-boot.js?v=20261214c"></script>
+ <link rel="stylesheet" href="hampers.css?v=20261214" />
 </head>
 <body>
  <header class="nav solid" id="nav">
@@ -73,7 +75,7 @@
 
  <div class="modal" id="productModal" role="dialog" aria-modal="true" aria-labelledby="modalName">
  <div class="modal__panel">
- <div class="modal__media"><img id="modalImg" src="" alt="" /></div>
+ <div class="modal__media"><img id="modalImg" alt="" /></div>
  <div class="modal__body">
  <button type="button" class="modal__close" id="closeModal" aria-label="Close">×</button>
  <div id="modalRating" style="font-size:.85rem;color:var(--ink-soft)"></div>
@@ -99,15 +101,13 @@
  </div>
  <div class="drawer__body" id="cartBody"></div>
  <div class="drawer__foot">
- <div class="drawer__total"><span>Total</span><span id="cartTotal">₹0</span></div>
+ <div class="drawer__total"><span>Total</span><span id="cartTotal" aria-live="polite">₹0</span></div>
  <p class="checkout-note" id="checkoutNote">Sign in required to place an order. Your order is saved to your account, then confirmed on WhatsApp.</p>
  <button type="button" class="btn btn--gold btn--block" id="checkoutWa">Checkout</button>
  </div>
  </aside>
 
- <div class="toast" id="toast" role="status"></div>
-
-  <div class="toast" id="toast" role="status"></div>
+ <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <footer class="foot">
     <div class="wrap foot__bottom" style="border:0;padding-top:0">
@@ -117,10 +117,10 @@
   </footer>
 
   <script src="products.js"></script>
-  <script src="wishlist.js?v=20260718a"></script>
-  <script src="app.js?v=20261005"></script>
-  <script src="checkout-flow.js?v=20261014c"></script>
+  <script src="wishlist.js?v=20261211"></script>
+  <script src="app.js?v=20261214c"></script>
+  <script src="checkout-flow.js?v=20261211"></script>
   <script src="delivery-info.js?v=20260804b"></script>
-  <script src="hampers.js?v=12"></script>
+  <script src="hampers.js?v=20261214c"></script>
 </body>
 </html>

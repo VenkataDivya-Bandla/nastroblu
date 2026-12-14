@@ -3,9 +3,19 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const Admin = require("../models/Admin");
 const config = require("../config");
-const { requireAdmin } = require("../middleware/auth");
+const {
+  requireAdmin,
+  setAdminCookie,
+  clearAdminCookie,
+} = require("../middleware/auth");
 
 const router = express.Router();
+
+router.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  res.set("Pragma", "no-cache");
+  next();
+});
 
 /** Simple in-memory rate limit: 8 attempts / 15 min per IP */
 const loginAttempts = new Map();
@@ -13,17 +23,21 @@ const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 8;
 
 function clientKey(req) {
-  return (
-    req.headers["x-forwarded-for"]?.toString().split(",")[0].trim() ||
-    req.ip ||
-    req.socket?.remoteAddress ||
-    "unknown"
-  );
+  // trust proxy is set, so req.ip is the client. Do not trust X-Forwarded-For
+  // here: a caller can spoof that header and skip the login limit.
+  return req.ip || req.socket?.remoteAddress || "unknown";
+}
+
+function pruneAttempts(now) {
+  for (const [key, entry] of loginAttempts) {
+    if (!entry || now - entry.start > WINDOW_MS) loginAttempts.delete(key);
+  }
 }
 
 function checkLoginRate(req, res) {
   const key = clientKey(req);
   const now = Date.now();
+  pruneAttempts(now);
   let entry = loginAttempts.get(key);
   if (!entry || now - entry.start > WINDOW_MS) {
     entry = { start: now, count: 0 };
@@ -66,14 +80,20 @@ router.post("/login", async (req, res) => {
       config.jwtSecret,
       { expiresIn: "12h" }
     );
+    setAdminCookie(res, token, req);
     res.json({
-      token,
+      ok: true,
       admin: { email: admin.email, name: admin.name },
     });
   } catch (err) {
     console.error("Login error");
     res.status(500).json({ error: "Login failed" });
   }
+});
+
+router.post("/logout", (req, res) => {
+  clearAdminCookie(res, req);
+  res.json({ ok: true });
 });
 
 router.get("/me", requireAdmin, async (req, res) => {

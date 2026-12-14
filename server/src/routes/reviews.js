@@ -2,6 +2,7 @@ const express = require("express");
 const Product = require("../models/Product");
 const ProductReview = require("../models/ProductReview");
 const { requireCustomer, optionalCustomer } = require("../middleware/customerAuth");
+const { invalidateCatalogCache } = require("../catalogCache");
 
 const router = express.Router();
 
@@ -33,6 +34,7 @@ async function syncProductRating(productSlug) {
     product.reviews = agg.count;
   }
   await product.save();
+  invalidateCatalogCache();
   return { rating: product.rating, reviews: product.reviews };
 }
 

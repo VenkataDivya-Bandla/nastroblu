@@ -15,8 +15,17 @@ function validateName(raw) {
     .trim()
     .replace(/\s+/g, " ");
   if (!name) return { error: "Name is required" };
+  if (/[<>]/.test(name)) {
+    return { error: "Name contains invalid characters" };
+  }
+  if (!/^\p{L}/u.test(name)) {
+    return { error: "Name must start with a letter (no numbers or special characters)" };
+  }
   if (name.length < 3 || name.length > 60) {
     return { error: "Name must be between 3 and 60 characters" };
+  }
+  if (!/^[\p{L}][\p{L}\p{M}\s.'’\-]*$/u.test(name)) {
+    return { error: "Name can contain only letters, spaces, . ' and -" };
   }
   return { value: name };
 }

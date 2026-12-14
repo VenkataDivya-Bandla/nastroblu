@@ -27,16 +27,37 @@
     return h;
   }
 
-  /* ---------- UPI payment (YouPI-PG) ---------- */
+  /* ---------- Online payment (Razorpay) ---------- */
   var payCfg = null;
+  var rzpScriptPromise = null;
 
   async function loadPayCfg() {
     if (payCfg) return payCfg;
     try {
-      var res = await fetch("/api/payments/youpi/config", { cache: "no-store" });
+      var res = await fetch("/api/payments/razorpay/config", { cache: "no-store" });
       if (res.ok) payCfg = await res.json();
     } catch (e) {}
     return payCfg;
+  }
+
+  // Load Razorpay's checkout script only when someone taps Pay.
+  function loadRazorpayScript() {
+    if (window.Razorpay) return Promise.resolve();
+    if (rzpScriptPromise) return rzpScriptPromise;
+    rzpScriptPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = "https://checkout.razorpay.com/v1/checkout.js";
+      s.async = true;
+      s.onload = function () {
+        resolve();
+      };
+      s.onerror = function () {
+        rzpScriptPromise = null;
+        reject(new Error("Could not load the payment window. Check your internet and try again."));
+      };
+      document.head.appendChild(s);
+    });
+    return rzpScriptPromise;
   }
 
   function pollSoon() {
@@ -46,6 +67,14 @@
       refresh(true);
       if (++n >= 12 || (liveOrder && liveOrder.paymentStatus === "paid")) clearInterval(t);
     }, 3000);
+  }
+
+  function resetPayButton() {
+    var btn = $("confirmPay");
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = btn.getAttribute("data-label") || "Pay with UPI";
+    }
   }
 
   function showPayError(msg) {
@@ -60,10 +89,50 @@
     }
     hint.style.color = "#9b1c1c";
     hint.textContent = msg;
+    resetPayButton();
+  }
+
+  // Razorpay popup said "success": ask our server to verify it, then show the result.
+  async function verifyPayment(o, resp) {
     var btn = $("confirmPay");
     if (btn) {
-      btn.disabled = false;
-      btn.textContent = btn.getAttribute("data-label") || "Pay with UPI";
+      btn.disabled = true;
+      btn.textContent = "Confirming payment…";
+    }
+    try {
+      var res = await fetch("/api/payments/razorpay/verify", {
+        method: "POST",
+        credentials: "include",
+        headers: headers(),
+        body: JSON.stringify({
+          orderId: o.orderNumber,
+          razorpay_order_id: resp.razorpay_order_id,
+          razorpay_payment_id: resp.razorpay_payment_id,
+          razorpay_signature: resp.razorpay_signature,
+        }),
+      });
+      var data = await res.json().catch(function () {
+        return {};
+      });
+      if (res.ok && data.ok && data.order) {
+        liveOrder = data.order;
+        lastStatus = data.order.status || "pending";
+        rememberOrder(data.order);
+        render(data.order);
+        wireActions();
+        return;
+      }
+      if (res.status === 202 || data.pending) {
+        showPayError("Payment received. We’re confirming it with the bank. This page will update in a moment.");
+        pollSoon();
+        return;
+      }
+      throw new Error(data.error || "Could not confirm your payment.");
+    } catch (e) {
+      showPayError(
+        ((e && e.message) || "Could not confirm your payment.") +
+          " If money was deducted, message us on WhatsApp with your order number."
+      );
     }
   }
 
@@ -72,32 +141,57 @@
     if (btn) {
       if (!btn.getAttribute("data-label")) btn.setAttribute("data-label", btn.textContent);
       btn.disabled = true;
-      btn.textContent = "Opening UPI…";
+      btn.textContent = "Opening payment…";
     }
     try {
       var cfg = await loadPayCfg();
       if (!cfg || !cfg.enabled) {
         throw new Error("Online payment isn’t available right now. Message us on WhatsApp to pay.");
       }
-      var res = await fetch("/api/payments/youpi/start", {
+      await loadRazorpayScript();
+
+      var res = await fetch("/api/payments/razorpay/create-order", {
         method: "POST",
         credentials: "include",
         headers: headers(),
-        body: JSON.stringify({ orderNumber: o.orderNumber }),
+        body: JSON.stringify({ orderId: o.orderNumber }),
       });
       var data = await res.json().catch(function () {
         return {};
       });
-      if (data.alreadyPaid) {
-        window.location.reload();
-        return;
+      if (!res.ok || !data.razorpayOrderId) {
+        if (res.status === 400 && /already paid/i.test(data.error || "")) {
+          window.location.reload();
+          return;
+        }
+        throw new Error(data.error || "Could not start the payment");
       }
-      if (!res.ok || !data.checkoutUrl) {
-        throw new Error(data.error || "Could not start UPI checkout");
-      }
-      window.location.href = data.checkoutUrl;
+
+      var rzp = new window.Razorpay({
+        key: data.keyId,
+        amount: data.amount,
+        currency: data.currency || "INR",
+        order_id: data.razorpayOrderId,
+        name: data.name || "Nastro Blu",
+        description: data.description || "Order " + o.orderNumber,
+        prefill: data.prefill || {},
+        theme: { color: "#c9a24b" },
+        handler: function (resp) {
+          verifyPayment(o, resp);
+        },
+        modal: {
+          ondismiss: function () {
+            resetPayButton();
+          },
+        },
+      });
+      rzp.on("payment.failed", function (resp) {
+        var desc = resp && resp.error && resp.error.description;
+        showPayError(desc ? "Payment failed: " + desc : "Payment failed. Please try again.");
+      });
+      rzp.open();
     } catch (e) {
-      var msg = (e && e.message) || "Could not open UPI.";
+      var msg = (e && e.message) || "Could not open the payment window.";
       if (msg === "Failed to fetch" || (e && e.name === "TypeError")) {
         msg = "Could not reach the shop API. Keep Nastro Blu running on port 4000, then tap Pay again.";
       }
@@ -229,7 +323,7 @@
     var st = o.status || "pending";
     var cancelled = st === "cancelled";
     var confirmed = (st !== "pending" && !cancelled) || confirmedFromUrl();
-    var isUpi = o.paymentMethod === "upi_youpi";
+    var isUpi = o.paymentMethod === "online_razorpay";
     var paid = o.paymentStatus === "paid";
     if (isUpi) confirmed = !cancelled && (paid || st !== "pending");
     var label = STATUS_TEXT[st] || st;
@@ -259,10 +353,10 @@
       if (paid) {
         badge = "✓ Payment received";
         intro =
-          "We’ve received your UPI payment of " + inr(o.total) +
+          "We’ve received your payment of " + inr(o.total) +
           " and confirmed your order. We’ll share the delivery charges on WhatsApp.";
       } else if (!confirmed) {
-        badge = "Almost done: complete your UPI payment";
+        badge = "Almost done: complete your payment";
         intro =
           "Your order is saved. It’s confirmed automatically once your payment is verified, usually within a minute.";
       }
@@ -298,7 +392,7 @@
       steps =
         '<ul class="confirm-steps">' +
         "<li><span>Order saved</span><span>Done</span></li>" +
-        "<li><span>UPI payment verified</span>" +
+        "<li><span>Payment verified</span>" +
         (paid ? "<span>Done</span>" : '<span class="confirm-step--next">Next step</span>') +
         "</li><li><span>Confirmed by Nastro Blu</span>" +
         (confirmed ? "<span>Done</span>" : '<span class="confirm-step--wait">Waiting</span>') +
@@ -331,7 +425,7 @@
           '<button type="button" id="confirmRefresh" style="background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit">Check now</button></p>') +
       '<ul class="confirm-list">' + items + "</ul>" +
       '<div class="confirm-total"><span>Total</span><span>' + inr(o.total) + "</span></div>" +
-      '<p class="delivery-fee-note">Delivery charges applicable. We’ll confirm the amount on WhatsApp. ' +
+      '<p class="delivery-fee-note">Tax included, shipping calculated at checkout.<br>Delivery charges applicable. We’ll confirm the amount on WhatsApp. ' +
       '<a href="shipping.html">Shipping policy</a></p>' +
       '<div class="confirm-addr"><p class="co-label">Delivering to</p>' +
       (who ? "<p><strong>" + esc(who) + "</strong></p>" : "") +
@@ -465,7 +559,7 @@
     }
     var a = $("confirmWa");
     if (!a || !liveOrder) return;
-    if (liveOrder.paymentMethod === "upi_youpi") return; // plain link: WhatsApp never confirms a UPI order
+    if (liveOrder.paymentMethod === "online_razorpay") return; // plain link: WhatsApp never confirms an online-payment order
     if ((liveOrder.status || "pending") !== "pending") return;
     a.addEventListener("click", function (e) {
       e.preventDefault();

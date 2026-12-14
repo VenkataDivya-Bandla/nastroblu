@@ -23,6 +23,12 @@ const {
 
 const router = express.Router();
 
+router.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  res.set("Pragma", "no-cache");
+  next();
+});
+
 /* =========================================================
  * Authentication rate limiter
  * ======================================================= */
@@ -35,14 +41,7 @@ const AUTH_WINDOW_MS =
 const AUTH_MAX_ATTEMPTS = 10;
 
 function getClientIp(req) {
-  return (
-    req.ip ||
-    req.headers[
-      "x-forwarded-for"
-    ]?.split(",")[0]?.trim() ||
-    req.socket?.remoteAddress ||
-    "unknown"
-  );
+  return req.ip || req.socket?.remoteAddress || "unknown";
 }
 
 function checkRateLimit(
@@ -55,6 +54,12 @@ function checkRateLimit(
 
   const now =
     Date.now();
+
+  for (const [key, entry] of authAttempts) {
+    if (!entry || now - entry.startedAt > AUTH_WINDOW_MS) {
+      authAttempts.delete(key);
+    }
+  }
 
   let record =
     authAttempts.get(ip);
@@ -390,18 +395,22 @@ router.post(
       const email = String(req.body.email || "").trim().toLowerCase();
       const phone = String(req.body.phone || "").trim();
 
-      if (!name) {
-        return res.status(400).json({ error: "Full name is required" });
-      }
-
-      if (name.length < 3 || name.length > 60) {
-        return res.status(400).json({
-          error: "Name must be between 3 and 60 characters",
-        });
+      const nameCheck = validateName(name);
+      if (nameCheck.error) {
+        return res.status(400).json({ error: nameCheck.error });
       }
 
       if (!isValidEmail(email)) {
         return res.status(400).json({ error: "Enter a valid email address" });
+      }
+
+      let phoneValue = "";
+      if (phone) {
+        const phoneCheck = validatePhone(phone);
+        if (phoneCheck.error) {
+          return res.status(400).json({ error: phoneCheck.error });
+        }
+        phoneValue = phoneCheck.value;
       }
 
       const existing = await Customer.findOne({ email });
@@ -413,9 +422,9 @@ router.post(
       }
 
       const customer = await Customer.create({
-        name,
+        name: nameCheck.value,
         email,
-        phone,
+        phone: phoneValue,
         passwordHash: "",
       });
 
@@ -643,7 +652,8 @@ router.post(
 
       setCustomerCookie(
         res,
-        token
+        token,
+        req
       );
 
       return res.status(200).json({
@@ -888,10 +898,11 @@ router.post(
 
 router.post(
   "/logout",
-  async (_req, res) => {
+  async (req, res) => {
 
     clearCustomerCookie(
-      res
+      res,
+      req
     );
 
     return res.status(200).json({
@@ -917,6 +928,32 @@ router.get(
     });
   }
 );
+
+router.get("/export", requireCustomer, async (req, res) => {
+  const Order = require("../models/Order");
+  const Wishlist = require("../models/Wishlist");
+  const [orders, wishlist] = await Promise.all([
+    Order.find({ customer: req.customer._id }).select("-__v").lean(),
+    Wishlist.find({ customer: req.customer._id }).select("-__v").lean(),
+  ]);
+  res.json({
+    exportedAt: new Date().toISOString(),
+    customer: publicCustomer(req.customer),
+    orders,
+    wishlist,
+  });
+});
+
+router.delete("/me", requireCustomer, async (req, res) => {
+  const Wishlist = require("../models/Wishlist");
+  await Promise.all([
+    Wishlist.deleteMany({ customer: req.customer._id }),
+    CustomerLoginOtp.deleteMany({ customerId: req.customer._id }),
+    Customer.deleteOne({ _id: req.customer._id }),
+  ]);
+  clearCustomerCookie(res, req);
+  res.json({ ok: true });
+});
 
 /* =========================================================
  * UPDATE PROFILE

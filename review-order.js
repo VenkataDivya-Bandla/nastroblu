@@ -105,7 +105,7 @@
       '<div class="confirm-sub"><span>Subtotal</span><span>' +
       inr(p.subtotal) +
       "</span></div>" +
-      '<p class="delivery-fee-note">Delivery charges applicable. We’ll confirm the amount on WhatsApp. ' +
+      '<p class="delivery-fee-note">This total is for the items only. Delivery is extra and we confirm the charge on WhatsApp before dispatch. ' +
       '<a href="shipping.html">Shipping policy</a></p>' +
       '<div class="confirm-total"><span>Total</span><span>' +
       inr(p.total) +
@@ -214,7 +214,7 @@
       return;
     }
     try {
-      var r = await fetch("/api/payments/youpi/config", { cache: "no-store" });
+      var r = await fetch("/api/payments/razorpay/config", { cache: "no-store" });
       if (r.ok) window.__nbPay = await r.json();
     } catch (e) {}
     render(d);

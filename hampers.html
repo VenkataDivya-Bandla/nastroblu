@@ -4,6 +4,7 @@
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
  <title>Festive &amp; Corporate Hampers | Nastro Blu Hyderabad</title>
+ <link rel="canonical" href="https://nastroblu.in/hampers.html" />
  <meta name="description" content="Nastro Blu gift hampers and corporate gifting in Hyderabad. Pick a ready-made hamper or build your own." />
  <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png" />
   <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48.png" />
@@ -11,8 +12,9 @@
  <link rel="preconnect" href="https://fonts.googleapis.com" />
  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
- <link rel="stylesheet" href="styles.css?v=20261023" />
- <link rel="stylesheet" href="hampers.css?v=8" />
+ <link rel="stylesheet" href="styles.css?v=20261214b" />
+ <script src="catalog-boot.js?v=20261214c"></script>
+ <link rel="stylesheet" href="hampers.css?v=20261214" />
 </head>
 <body>
  <header class="nav solid" id="nav">
@@ -80,10 +82,10 @@
       <h2 class="display">Corporate gifting made easy.</h2>
       <p class="lede">Custom hampers, branded packaging and bulk delivery for your team, clients and partners.</p>
       <form class="hb-form" id="hb-corp-form">
-        <label>Name*<input type="text" name="name" required></label>
-        <label>Phone*<input type="tel" name="phone" required></label>
-        <label>Email*<input type="email" name="email" required></label>
-        <label>Company name*<input type="text" name="company" required></label>
+        <label for="corpName">Name*<input id="corpName" type="text" name="name" autocomplete="name" required></label>
+        <label for="corpPhone">Phone*<input id="corpPhone" type="tel" name="phone" inputmode="tel" autocomplete="tel" required></label>
+        <label for="corpEmail">Email*<input id="corpEmail" type="email" name="email" inputmode="email" autocomplete="email" required></label>
+        <label for="corpCompany">Company name*<input id="corpCompany" type="text" name="company" autocomplete="organization" required></label>
         <div class="full"><label style="margin-bottom:.4rem">Min order qty*</label>
           <div class="hb-radios">
             <label><input type="radio" name="qty" value="50-100" required> 50 – 100</label>
@@ -130,15 +132,13 @@
  </div>
  <div class="drawer__body" id="cartBody"></div>
  <div class="drawer__foot">
- <div class="drawer__total"><span>Total</span><span id="cartTotal">₹0</span></div>
+ <div class="drawer__total"><span>Total</span><span id="cartTotal" aria-live="polite">₹0</span></div>
  <p class="checkout-note" id="checkoutNote">Sign in required to place an order. Your order is saved to your account, then confirmed on WhatsApp.</p>
  <button type="button" class="btn btn--gold btn--block" id="checkoutWa">Checkout</button>
  </div>
  </aside>
 
- <div class="toast" id="toast" role="status"></div>
-
-  <div class="toast" id="toast" role="status"></div>
+ <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <footer class="foot">
     <div class="wrap foot__bottom" style="border:0;padding-top:0">
@@ -148,10 +148,10 @@
   </footer>
 
   <script src="products.js"></script>
-  <script src="wishlist.js?v=20260718a"></script>
-  <script src="app.js?v=20261005"></script>
-  <script src="checkout-flow.js?v=20261014c"></script>
+  <script src="wishlist.js?v=20261211"></script>
+  <script src="app.js?v=20261214c"></script>
+  <script src="checkout-flow.js?v=20261211"></script>
   <script src="delivery-info.js?v=20260804b"></script>
-  <script src="hampers.js?v=12"></script>
+  <script src="hampers.js?v=20261214c"></script>
 </body>
 </html>

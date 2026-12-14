@@ -119,6 +119,18 @@
       }
     } catch (e) {
       console.warn("Google reviews unavailable", e);
+      var summary = document.getElementById("googleReviewsSummary");
+      if (summary) {
+        summary.innerHTML =
+          '<p class="meta">Google reviews could not be loaded. <button type="button" class="btn btn--ghost" id="googleReviewsRetry">Try again</button></p>';
+        var retry = document.getElementById("googleReviewsRetry");
+        if (retry) {
+          retry.addEventListener("click", function () {
+            summary.innerHTML = '<p class="meta">Loading Google rating…</p>';
+            loadGoogleReviews();
+          });
+        }
+      }
     }
   }
 

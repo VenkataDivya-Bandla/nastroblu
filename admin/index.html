@@ -236,6 +236,7 @@
       <section class="orders-panel">
         <div class="list-head orders-head">
           <h2>Customer orders</h2>
+          <input type="search" id="orderSearch" placeholder="Search order #, name, email, phone" />
           <select id="orderStatusFilter">
             <option value="">All statuses</option>
             <option value="pending">Pending</option>
@@ -245,9 +246,10 @@
             <option value="delivered">Delivered</option>
             <option value="cancelled">Cancelled</option>
           </select>
+          <button type="button" id="btnExportOrders">Export CSV</button>
           <button type="button" id="btnRefreshOrders" class="primary">Refresh</button>
         </div>
-        <p class="hint">Orders placed from the storefront (logged-in customers). Click a row for customer details and items.</p>
+        <p class="hint" id="ordersSummary">Orders placed from the storefront (logged-in customers). Click a row for customer details and items.</p>
         <div id="ordersTableWrap" class="orders-table-wrap">
           <table class="orders-table">
             <thead>
@@ -283,6 +285,7 @@
             <option value="1">Active only</option>
             <option value="0">Deactivated</option>
           </select>
+          <button type="button" id="btnExportCustomers">Export CSV</button>
           <button type="button" id="btnRefreshCustomers" class="primary">Refresh</button>
         </div>
         <p class="hint" id="customersMeta">Registered storefront customers — click a row for address, orders, and wishlist.</p>
@@ -401,6 +404,6 @@
     </main>
   </div>
 
-  <script src="/admin/admin.js?v=20261017d"></script>
+  <script src="/admin/admin.js?v=20261211"></script>
 </body>
 </html>

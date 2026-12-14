@@ -6,6 +6,7 @@
  <title>Order received | Nastro Blu</title>
  <meta name="description" content="Your Nastro Blu order." />
  <meta name="robots" content="noindex" />
+ <link rel="canonical" href="https://nastroblu.in/order-confirmation.html" />
  <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png" />
   <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48.png" />
   <link rel="apple-touch-icon" href="/assets/favicon-192.png" />
@@ -13,7 +14,7 @@
  <link rel="preconnect" href="https://fonts.googleapis.com" />
  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
- <link rel="stylesheet" href="styles.css" />
+ <link rel="stylesheet" href="styles.css?v=20261211b" />
 </head>
 <body>
  <header class="nav solid" id="nav">
@@ -50,6 +51,7 @@
   <div class="confirm-card" id="confirmCard">
    <p class="form-hint">Loading your order…</p>
   </div>
+  <p style="margin-top:1rem"><button type="button" class="btn btn--ghost" id="printOrder">Print invoice</button></p>
  </div>
  </main>
  <footer class="foot">
@@ -60,13 +62,7 @@
  </div>
  </div>
  </footer>
- <script src="shared.js"></script>
+ <script src="shared.js?v=20261211"></script>
  <script src="order-confirmation.js?v=20261020c"></script>
- <script>
- document.getElementById("navToggle").addEventListener("click", function () {
- document.getElementById("navLinks").classList.toggle("open");
- });
- if (window.Nastro) Nastro.updateCartBadges();
- </script>
 </body>
 </html>

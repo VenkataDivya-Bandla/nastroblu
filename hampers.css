@@ -60,7 +60,8 @@
 .hb-hero .eyebrow{color:var(--gold-soft)}
 .hb-hero h1{margin:.7rem 0 .9rem}
 .hb-hero h1 em{color:var(--gold-soft);font-style:italic}
-.hb-hero p{max-width:480px;opacity:.92}
+.hb-hero .lede,
+.hb-hero p{color:var(--cream-dim);max-width:480px;opacity:1}
 .hb-hero .btn{margin-top:1.4rem}
 .hb-hero__art{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}
 .hb-hero__art div{position:relative;height:240px;border-radius:14px;overflow:hidden;border:2px solid var(--gold)}
@@ -118,4 +119,29 @@ body{padding-bottom:4.5rem}
 @media(max-width:700px){
   .hb-group{padding:1rem .6rem 1.1rem}
   .hb-pcard{padding:.7rem}
+}
+@media (max-width: 1280px) {
+  .hb-form input[type="text"],
+  .hb-form input[type="tel"],
+  .hb-form input[type="email"],
+  .hb-search {
+    font-size: 16px;
+  }
+}
+.hb-pcard--skeleton,
+.hb-item--skeleton {
+  pointer-events: none;
+}
+.hb-pcard--skeleton:hover {
+  transform: none;
+  box-shadow: 0 8px 28px rgba(74, 20, 32, 0.07);
+}
+.hb-sk-img {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  flex: none;
+}
+.hb-hero__art .nb-sk {
+  border: 2px solid rgba(200, 154, 75, 0.45);
 }

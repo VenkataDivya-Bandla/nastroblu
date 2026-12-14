@@ -46,10 +46,19 @@ router.get("/admin/all", requireAdmin, async (req, res) => {
       ];
     }
 
-    const customers = await Customer.find(filter).sort({ createdAt: -1 }).lean();
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+    const skip = (page - 1) * limit;
+
+    const [customers, total, activeCount, matchingIds] = await Promise.all([
+      Customer.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      Customer.countDocuments(filter),
+      Customer.countDocuments({ ...filter, isActive: { $ne: false } }),
+      Customer.find(filter).distinct("_id"),
+    ]);
     const ids = customers.map((c) => c._id);
 
-    const [orderAgg, wishAgg] = await Promise.all([
+    const [orderAgg, wishAgg, withOrdersIds] = await Promise.all([
       Order.aggregate([
         { $match: { customer: { $in: ids } } },
         {
@@ -64,6 +73,7 @@ router.get("/admin/all", requireAdmin, async (req, res) => {
         { $match: { customer: { $in: ids } } },
         { $group: { _id: "$customer", wishlistCount: { $sum: 1 } } },
       ]),
+      Order.distinct("customer", { customer: { $in: matchingIds } }),
     ]);
 
     const orderMap = new Map(
@@ -81,11 +91,15 @@ router.get("/admin/all", requireAdmin, async (req, res) => {
     });
 
     res.json({
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit) || 1,
       customers: list,
       meta: {
-        total: list.length,
-        active: list.filter((c) => c.isActive).length,
-        withOrders: list.filter((c) => c.orderCount > 0).length,
+        total,
+        active: activeCount,
+        withOrders: withOrdersIds.length,
       },
     });
   } catch (err) {

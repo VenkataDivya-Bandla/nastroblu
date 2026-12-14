@@ -52,7 +52,7 @@
 
   <link
     rel="stylesheet"
-    href="styles.css"
+    href="styles.css?v=20261214b"
   />
 </head>
 
@@ -79,7 +79,7 @@
 
           <img
             class="brand__logo"
-            src="assets/brand/Nastro%20Blu_Square%20Logo%20-%20JPEG.jpg"
+            src="assets/brand/nastroblu-logo.png"
             alt=""
           />
 
@@ -168,7 +168,8 @@
         <a
           href="index.html#categories"
           class="nav__cart"
-          aria-label="Cart"
+          id="cartBtn"
+          aria-label="Open cart"
         >
 
           <svg
@@ -319,7 +320,7 @@
 
 
             <p
-              class="form-msg"
+              class="form-msg" role="status" aria-live="polite"
               id="loginMsg"
               hidden
             ></p>
@@ -409,7 +410,7 @@
 
 
             <p
-              class="form-msg"
+              class="form-msg" role="status" aria-live="polite"
               id="loginOtpMsg"
               hidden
             ></p>
@@ -492,24 +493,29 @@
             </label>
 
 
-            <label>
+            <label for="regPhone">
               Phone (optional)
 
               <input
                 id="regPhone"
                 type="tel"
+                inputmode="tel"
                 autocomplete="tel"
                 placeholder="+91 ..."
               />
 
             </label>
 
+            <label class="check-line" for="regTerms">
+              <input id="regTerms" type="checkbox" />
+              I agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy policy</a>
+            </label>
 
-            <p class="form-hint">We'll email you a 6-digit code to verify your email.</p>
+            <p class="form-hint">Any email address works. Phone is optional. We'll email you a 6-digit code to verify your email.</p>
 
 
             <p
-              class="form-msg"
+              class="form-msg" role="status" aria-live="polite"
               id="registerMsg"
               hidden
             ></p>
@@ -552,12 +558,12 @@
                 Your account
               </span>
 
-              <h1 class="display">
+              <h2 class="display">
                 Hello,
                 <span id="welcomeName">
                   there
                 </span>
-              </h1>
+              </h2>
 
               <p class="lede account-lede">
                 Manage your profile and delivery details.
@@ -578,12 +584,28 @@
             >
               Sign out
             </button>
+            <button
+              type="button"
+              class="btn btn--ghost"
+              id="exportDataBtn"
+              style="border-color:var(--wine);color:var(--wine)"
+            >
+              Download my data
+            </button>
+            <button
+              type="button"
+              class="btn btn--ghost"
+              id="deleteAccountBtn"
+              style="border-color:var(--wine);color:var(--wine)"
+            >
+              Delete account
+            </button>
 
           </div>
 
 
           <p
-            class="form-msg"
+            class="form-msg" role="status" aria-live="polite"
             id="dashMsg"
             hidden
           ></p>
@@ -768,7 +790,7 @@
 
 
             <p
-              class="form-msg"
+              class="form-msg" role="status" aria-live="polite"
               id="profileMsg"
               hidden
             ></p>
@@ -851,14 +873,14 @@
        SCRIPTS
        ========================================= -->
 
-  <script src="shared.js"></script>
+  <script src="shared.js?v=20261214c"></script>
 
-  <script src="wishlist.js?v=20260718a"></script>
+  <script src="wishlist.js?v=20261211"></script>
 
   <!-- OTP login flow -->
-  <script src="account.js?v=20261014-waiting"></script>
+  <script src="account.js?v=20261214b"></script>
 
-  <script src="todays-special.js?v=20260716a"></script>
+  <script src="todays-special.js?v=20261214b"></script>
 
 </body>
 </html>

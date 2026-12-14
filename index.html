@@ -3,8 +3,8 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>Nastro Blu Hyderabad | Naturally Grown &amp; Indigenous Groceries, Natural Foods, Cold-Pressed Oils</title>
- <meta name="description" content="Nastro Blu in Bagh Amberpet, Hyderabad — shop farm-direct natural foods: cold-pressed oils, bilona A2 ghee, Kerala spices, dry fruits, honey &amp; traditional sweets. Know your farmer. Know your food." />
+ <title>Nastro Blu Hyderabad | Natural Foods &amp; Oils</title>
+ <meta name="description" content="Shop farm-direct natural foods in Hyderabad: cold-pressed oils, bilona A2 ghee, spices, honey and traditional sweets." />
  <meta name="keywords" content="Nastro Blu, Nastro Blu Hyderabad, natural store Hyderabad, cold pressed oil Hyderabad, A2 ghee Hyderabad, natural foods Bagh Amberpet, farm fresh Hyderabad, bilona ghee, Kerala spices" />
  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
  <meta name="geo.region" content="IN-TG" />
@@ -96,10 +96,12 @@
  <link rel="preconnect" href="https://fonts.googleapis.com" />
  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
- <link rel="stylesheet" href="styles.css?v=20261023" />
+ <link rel="stylesheet" href="styles.css?v=20261214b" />
+ <script src="catalog-boot.js?v=20261214c"></script>
 </head>
 
 <body>
+ <a class="skip-link" href="#main">Skip to content</a>
  <header class="nav" id="nav">
  <div class="wrap nav__inner">
  <a href="#top" class="brand" aria-label="Nastro Blu home">
@@ -122,7 +124,7 @@
  <a href="account.html#wishlist">Wishlist</a>
  <a href="account.html" data-account-label>Login</a>
  <a href="https://www.instagram.com/nastroblu.eatbetter/" target="_blank" rel="noopener">Instagram</a>
- <a href="https://wa.me/919063048255?text=Hi%20Nastro%20Blu!%20I'd%20like%20to%20place%20an%20order." class="btn btn--gold nav__cta">Order on WhatsApp</a>
+ <a href="https://wa.me/919063048255?text=Hi%20Nastro%20Blu!%20I'd%20like%20to%20place%20an%20order." class="btn btn--gold nav__cta" target="_blank" rel="noopener">Order on WhatsApp</a>
  </nav>
  <div style="display:flex;align-items:center;gap:.7rem">
  <button type="button" class="nav__cart" id="cartBtn" aria-label="Open cart">
@@ -134,6 +136,7 @@
  </div>
  </header>
 
+ <main id="main">
  <section class="hero" id="top">
  <div class="wrap hero__grid">
  <svg xmlns="http://www.w3.org/2000/svg" class="hero__leaf-deco" viewBox="0 30 320 1220" aria-hidden="true">
@@ -160,7 +163,7 @@
  <p class="lede">Naturally grown, sourced straight from the soil, and prepared the honest way. This is real food - the way nature intended it to be.</p>
  <div class="btns">
  <a href="#categories" class="btn btn--gold">Shop the pantry</a>
- <a href="https://wa.me/919063048255?text=Hi%20Nastro%20Blu!" class="btn btn--ghost">Order on WhatsApp</a>
+ <a href="https://wa.me/919063048255?text=Hi%20Nastro%20Blu!" class="btn btn--ghost" target="_blank" rel="noopener">Order on WhatsApp</a>
  </div>
  <div class="trust">
  <span>✓ No artificial colours</span>
@@ -219,7 +222,7 @@
  </div>
  </div>
  <div class="story-photo story-photo--store reveal">
-  <img src="assets/All%20products%20flyer.jpg" alt="The Nastro Blu store in Bagh Amberpet, Hyderabad" loading="lazy" />
+  <img src="assets/All%20products%20flyer.jpg" alt="Nastro Blu all products flyer — Choose Better. Eat Better." loading="lazy" />
   <!--<div class="store-caption">
    <span class="store-caption__kicker">Our first store</span>
    <span class="store-caption__place">Bagh Amberpet, Hyderabad</span>
@@ -303,13 +306,14 @@
  <p class="banner__kicker">Home · Office · Gifting</p>
  <h2 class="display">Bulk orders</h2>
  <p class="banner__text">Stock the pantry for family, office or festive hampers — we pack it with care.</p>
- <a href="https://wa.me/919063048255?text=Hi%20Nastro%20Blu!%20I'd%20like%20to%20place%20a%20bulk%20order." class="btn btn--gold">Order on WhatsApp</a>
+ <a href="https://wa.me/919063048255?text=Hi%20Nastro%20Blu!%20I'd%20like%20to%20place%20a%20bulk%20order." class="btn btn--gold" target="_blank" rel="noopener">Order on WhatsApp</a>
  </div>
  </article>
  </div>
  <div class="banner__controls wrap">
  <button type="button" class="banner__arrow" id="bannerPrev" aria-label="Previous slide">‹</button>
  <div class="banner__dots" id="bannerDots"></div>
+ <button type="button" class="banner__pause" id="bannerPause" aria-pressed="false" aria-label="Pause slides">Pause</button>
  <button type="button" class="banner__arrow" id="bannerNext" aria-label="Next slide">›</button>
  </div>
  </section>
@@ -372,22 +376,23 @@
  <p class="lede">Visit our store in Bagh Amberpet and experience the full range in person. Sweetness served fresh.</p>
  <div class="contact-list">
  <div class="cline"><div><div class="lbl">Address</div><div class="val">2-2-18/15/C, Plot no -10, Durgabai Deshmukh Colony,<br />Bagh Amberpet, Hyderabad, Telangana 500013</div></div></div>
- <div class="cline"><div><div class="lbl">Call &amp; WhatsApp</div><div class="val">+91 90630 48255 · +91 40 4540 8385</div></div></div>
+ <div class="cline"><div><div class="lbl">Call &amp; WhatsApp</div><div class="val"><a href="tel:+919063048255">+91 90630 48255</a> · <a href="tel:+914045408385">+91 40 4540 8385</a></div></div></div>
  <div class="cline"><div><div class="lbl">Email</div><div class="val"><a href="mailto:nastroblu.eatbetter@gmail.com">nastroblu.eatbetter@gmail.com</a></div></div></div>
  <div class="cline"><div><div class="lbl">Instagram</div><div class="val"><a href="https://www.instagram.com/nastroblu.eatbetter/" target="_blank" rel="noopener">@nastroblu.eatbetter</a></div></div></div>
  <div class="cline"><div><div class="lbl">Hours</div><div class="val">Sun – Sat · 8 am – 8 pm</div></div></div>
  <div class="cline"><div><div class="lbl">FSSAI</div><div class="val">23624030000782</div></div></div>
  </div>
  <div class="btns">
- <a href="https://wa.me/919063048255?text=Hi%20Nastro%20Blu!%20I'd%20like%20to%20place%20an%20order." class="btn btn--gold">Order on WhatsApp</a>
+ <a href="https://wa.me/919063048255?text=Hi%20Nastro%20Blu!%20I'd%20like%20to%20place%20an%20order." class="btn btn--gold" target="_blank" rel="noopener">Order on WhatsApp</a>
  <a href="https://www.google.com/maps/search/?api=1&query=Nastro+Blu+Bagh+Amberpet+Hyderabad+500013" class="btn btn--ghost" target="_blank" rel="noopener">Get directions</a>
  </div>
  </div>
  <div class="visit-photo reveal">
- <img src="assets/Bulk%20order.jpg" alt="Nastro Blu all products flyer — Choose Better. Eat Better." />
+ <img src="assets/Bulk%20order.jpg" alt="Nastro Blu bulk orders and store in Bagh Amberpet, Hyderabad" />
  </div>
  </div>
  </section>
+ </main>
 
  <footer class="foot">
  <div class="wrap">
@@ -413,7 +418,7 @@
  <a href="disclaimer.html">Disclaimer</a>
  <a href="food-safety.html">Food safety</a>
  <a href="https://www.instagram.com/nastroblu.eatbetter/" target="_blank" rel="noopener">Instagram</a>
- <a href="https://wa.me/919063048255">WhatsApp</a>
+ <a href="https://wa.me/919063048255" target="_blank" rel="noopener">WhatsApp</a>
  </nav>
  </div>
  
@@ -436,7 +441,7 @@
 
  <div class="modal" id="productModal" role="dialog" aria-modal="true" aria-labelledby="modalName">
  <div class="modal__panel">
- <div class="modal__media"><img id="modalImg" src="" alt="" /></div>
+ <div class="modal__media"><img id="modalImg" alt="" /></div>
  <div class="modal__body">
  <button type="button" class="modal__close" id="closeModal" aria-label="Close">×</button>
  <div id="modalRating" style="font-size:.85rem;color:var(--ink-soft)"></div>
@@ -462,36 +467,21 @@
  </div>
  <div class="drawer__body" id="cartBody"></div>
  <div class="drawer__foot">
- <div class="drawer__total"><span>Total</span><span id="cartTotal">₹0</span></div>
+ <div class="drawer__total"><span>Total</span><span id="cartTotal" aria-live="polite">₹0</span></div>
  <p class="checkout-note" id="checkoutNote">Sign in required to place an order. Your order is saved to your account, then confirmed on WhatsApp.</p>
  <button type="button" class="btn btn--gold btn--block" id="checkoutWa">Checkout</button>
  </div>
  </aside>
 
- <div class="toast" id="toast" role="status"></div>
+ <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
  <script src="products.js"></script>
- <script src="wishlist.js?v=20260718a"></script>
+ <script src="wishlist.js?v=20261211"></script>
  <script src="assets/icon.js"></script>
- <script src="app.js?v=20261017c"></script>
- <script src="checkout-flow.js?v=20261014c"></script>
+ <script src="app.js?v=20261214c"></script>
+ <script src="checkout-flow.js?v=20261211"></script>
  <script src="google-reviews.js?v=20260716b"></script>
  <script src="delivery-info.js?v=20260804b"></script>
- <script src="todays-special.js?v=20260804b"></script>
- <script>
-(function () {
-  if (location.hash !== '#visit') return;
-  var target = document.getElementById('visit');
-  if (!target) return;
-  var userScrolled = false;
-  window.addEventListener('wheel', function () { userScrolled = true; }, { passive: true });
-  window.addEventListener('touchmove', function () { userScrolled = true; }, { passive: true });
-  function realign() {
-    if (!userScrolled) target.scrollIntoView();
-  }
-  window.addEventListener('load', realign);
-  [500, 1200, 2500].forEach(function (ms) { setTimeout(realign, ms); });
-})();
-</script>
+ <script src="todays-special.js?v=20261214b"></script>
 </body>
 </html>

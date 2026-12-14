@@ -2,6 +2,7 @@ const express = require("express");
 const Product = require("../models/Product");
 const { requireAdmin, optionalAdmin } = require("../middleware/auth");
 const { cleanText, isValidPrice, isSafeImagePath } = require("../sanitize");
+const { getPublicCatalog, invalidateCatalogCache } = require("../catalogCache");
 
 const router = express.Router();
 
@@ -102,7 +103,10 @@ async function repairDriftedMainSizes() {
       await p.save();
       n += 1;
     }
-    if (n) console.log("Synced main size price on", n, "product(s)");
+    if (n) {
+      invalidateCatalogCache();
+      console.log("Synced main size price on", n, "product(s)");
+    }
   } catch (err) {
     console.warn("Price repair skipped:", err.message);
     repairingPrices = false;
@@ -172,6 +176,21 @@ function linesToArray(value) {
  .filter(Boolean);
 }
 
+async function buildPublicCatalogPayload() {
+ const products = await Product.find({ status: { $ne: "archived" } })
+ .sort({ sortOrder: 1, updatedAt: -1 })
+ .lean();
+ repairDriftedMainSizes();
+ return {
+ categories: CATEGORIES,
+ products: products.map((p) => toPublic(p, { includePrivate: false })),
+ };
+}
+
+async function warmPublicCatalogCache() {
+ return getPublicCatalog(buildPublicCatalogPayload);
+}
+
 router.get("/meta/categories", (_req, res) => {
  res.json({ categories: CATEGORIES });
 });
@@ -183,21 +202,27 @@ router.get("/", optionalAdmin, async (req, res) => {
  if (includeAll && !req.admin) {
  return res.status(401).json({ error: "Login required" });
  }
+ const hasCat = typeof req.query.category === "string" && req.query.category !== "all";
+ const hasStatus = includeAll && typeof req.query.status === "string";
+ if (!includeAll && !hasCat && !hasStatus) {
+ const cached = await getPublicCatalog(buildPublicCatalogPayload);
+ return res.type("application/json").send(cached.json);
+ }
  const filter = {};
  if (!includeAll) {
  // Storefront: show available + temporarily unavailable; hide archived only
  filter.status = { $ne: "archived" };
- } else if (typeof req.query.status === "string") {
+ } else if (hasStatus) {
  // Primitive string only — blocks NoSQL operator injection via status[$ne]=…
  if (["available", "unavailable", "archived"].includes(req.query.status)) {
  filter.status = req.query.status;
  }
  }
- if (typeof req.query.category === "string" && req.query.category !== "all") {
+ if (hasCat) {
  // Primitive string only — blocks category[$ne]=x operator injection
  filter.category = req.query.category;
  }
- const products = await Product.find(filter).sort({ sortOrder: 1, updatedAt: -1 });
+ const products = await Product.find(filter).sort({ sortOrder: 1, updatedAt: -1 }).lean();
  repairDriftedMainSizes();
  const includePrivate = Boolean(req.admin && includeAll);
  res.json({
@@ -231,14 +256,21 @@ router.get("/admin/price-mismatches", requireAdmin, async (_req, res) => {
 
 router.get("/:id", optionalAdmin, async (req, res) => {
  try {
- const product =
- (await Product.findOne({ slug: req.params.id })) ||
- (await Product.findById(req.params.id).catch(() => null));
- const status = product && (product.status || (product.active === false ? "unavailable" : "available"));
  const wantsAdmin = req.query.admin === "1";
  if (wantsAdmin && !req.admin) {
  return res.status(401).json({ error: "Login required" });
  }
+ if (!req.admin && !wantsAdmin) {
+ const cached = await getPublicCatalog(buildPublicCatalogPayload);
+ const hit = cached.bySlug.get(req.params.id);
+ if (hit) {
+ return res.type("application/json").send(hit);
+ }
+ }
+ const product =
+ (await Product.findOne({ slug: req.params.id })) ||
+ (await Product.findById(req.params.id).catch(() => null));
+ const status = product && (product.status || (product.active === false ? "unavailable" : "available"));
  // Public can view available + unavailable; archived stays admin-only
  if (!product || (status === "archived" && !req.admin)) {
  return res.status(404).json({ error: "Product not found" });
@@ -272,6 +304,15 @@ router.post("/", requireAdmin, async (req, res) => {
  return res.status(400).json({ error: "Invalid image path" });
  }
 
+ const cost = Number(body.cost || 0);
+ if (body.cost != null && !isValidPrice(cost)) {
+ return res.status(400).json({ error: "Invalid cost" });
+ }
+ const sortOrder = body.sortOrder != null ? Number(body.sortOrder) : 100;
+ if (!Number.isFinite(sortOrder)) {
+ return res.status(400).json({ error: "Invalid sort order" });
+ }
+
  let slug = String(body.slug || body.id || slugify(name));
  if (!slug) slug = "product-" + Date.now();
  const exists = await Product.findOne({ slug });
@@ -279,10 +320,6 @@ router.post("/", requireAdmin, async (req, res) => {
 
  const tags = normalizeTags(body.tags, body.tag).map((t) => cleanText(t, 40)).filter(Boolean);
  const status = resolveStatus(body, "available");
- const cost = Number(body.cost || 0);
- if (body.cost != null && !isValidPrice(cost)) {
- return res.status(400).json({ error: "Invalid cost" });
- }
 
  const product = await Product.create({
  slug,
@@ -329,10 +366,11 @@ router.post("/", requireAdmin, async (req, res) => {
  reviews: 0,
  status,
  active: status === "available",
- sortOrder: body.sortOrder != null ? Number(body.sortOrder) : 100,
+ sortOrder,
  });
  applyMainSizeToDoc(product);
  await product.save();
+ invalidateCatalogCache();
  res.status(201).json({ product: toPublic(product, { includePrivate: true }) });
  } catch (err) {
  if (err && (err.code === 11000 || err.code === "E11000")) {
@@ -397,7 +435,11 @@ router.put("/:id", requireAdmin, async (req, res) => {
  if (!isValidPrice(cost)) return res.status(400).json({ error: "Invalid cost" });
  product.cost = cost;
  }
- if (body.sortOrder != null) product.sortOrder = Number(body.sortOrder);
+ if (body.sortOrder != null) {
+ const sortOrder = Number(body.sortOrder);
+ if (!Number.isFinite(sortOrder)) return res.status(400).json({ error: "Invalid sort order" });
+ product.sortOrder = sortOrder;
+ }
  // Do not allow mass-assignment of rating/reviews from admin body
  if (body.tags !== undefined || body.tag !== undefined) {
  product.tags = normalizeTags(body.tags !== undefined ? body.tags : product.tags, body.tag)
@@ -446,6 +488,7 @@ router.put("/:id", requireAdmin, async (req, res) => {
  applyMainSizeToDoc(product);
 
  await product.save();
+ invalidateCatalogCache();
  res.json({ product: toPublic(product, { includePrivate: true }) });
  } catch (err) {
  if (err && (err.code === 11000 || err.code === "E11000")) {
@@ -465,16 +508,19 @@ router.delete("/:id", requireAdmin, async (req, res) => {
 
  if (req.query.hard === "1") {
  await product.deleteOne();
+ invalidateCatalogCache();
  return res.json({ ok: true, deleted: true });
  }
 
  product.status = "archived";
  product.active = false;
  await product.save();
+ invalidateCatalogCache();
  res.json({ ok: true, product: toPublic(product, { includePrivate: true }) });
  } catch (err) {
  res.status(500).json({ error: "Could not delete product" });
  }
 });
 
+router.warmPublicCatalogCache = warmPublicCatalogCache;
 module.exports = router;

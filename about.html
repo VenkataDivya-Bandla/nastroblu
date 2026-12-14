@@ -109,7 +109,7 @@
 
   <link
     rel="stylesheet"
-    href="styles.css"
+    href="styles.css?v=20261211b"
   />
 
   
@@ -789,7 +789,7 @@
                 </div>
 
                 <div class="val">
-                  +91 90630 48255 · +91 40 4540 8385
+                  <a href="tel:+919063048255">+91 90630 48255</a> · <a href="tel:+914045408385">+91 40 4540 8385</a>
                 </div>
 
               </div>
@@ -1022,62 +1022,11 @@
 
   <script src="products.js"></script>
 
-  <script src="shared.js"></script>
+  <script src="shared.js?v=20261211"></script>
 
   <script src="delivery-info.js?v=20260804b"></script>
 
-  <script src="todays-special.js?v=20260804b"></script>
-
-
-  <script>
-
-    /* Mobile navigation */
-
-    var navToggle =
-      document.getElementById("navToggle");
-
-    var navLinks =
-      document.getElementById("navLinks");
-
-    if (navToggle && navLinks) {
-
-      navToggle.addEventListener(
-        "click",
-        function () {
-
-          navLinks.classList.toggle(
-            "open"
-          );
-
-        }
-      );
-
-    }
-
-
-    /* Update cart badges */
-
-    if (
-      window.Nastro &&
-      typeof Nastro.updateCartBadges === "function"
-    ) {
-
-      Nastro.updateCartBadges();
-
-    }
-
-
-    /* Reveal animations */
-
-    document
-      .querySelectorAll(".reveal")
-      .forEach(function (el) {
-
-        el.classList.add("in");
-
-      });
-
-  </script>
+  <script src="todays-special.js?v=20261211"></script>
 
 </body>
 

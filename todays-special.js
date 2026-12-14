@@ -257,8 +257,18 @@
       special.description || "";
 
     var img = document.getElementById("todaysSpecialImg");
+    var blankGif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
-    img.src = imgUrl(special.image);
+    img.classList.remove("nb-sk", "nb-img-missing");
+    img.onerror = function () {
+      img.onerror = null;
+      img.classList.add("nb-sk", "nb-img-missing");
+      img.src = blankGif;
+    };
+    img.src = imgUrl(special.image) || blankGif;
+    if (!imgUrl(special.image)) {
+      img.classList.add("nb-sk", "nb-img-missing");
+    }
     img.alt = special.title;
 
     var priceEl = document.getElementById("todaysSpecialPrice");
@@ -277,9 +287,15 @@
       }
 
       if (special.unit) {
+        var safeUnit = String(special.unit)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
         html +=
           ' <span class="unit">' +
-          special.unit +
+          safeUnit +
           "</span>";
       }
 

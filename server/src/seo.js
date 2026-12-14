@@ -228,6 +228,8 @@ async function buildSitemapXml() {
   const urls = [
     { loc: `${SITE}/`, changefreq: "daily", priority: "1.0" },
     { loc: `${SITE}/about.html`, changefreq: "monthly", priority: "0.8" },
+    { loc: `${SITE}/hampers.html`, changefreq: "weekly", priority: "0.7" },
+    { loc: `${SITE}/category.html`, changefreq: "daily", priority: "0.8" },
     { loc: `${SITE}/terms.html`, changefreq: "yearly", priority: "0.3" },
     { loc: `${SITE}/privacy.html`, changefreq: "yearly", priority: "0.3" },
     { loc: `${SITE}/shipping.html`, changefreq: "monthly", priority: "0.4" },
@@ -279,14 +281,19 @@ function mountSeoRoutes(app) {
     "/server/.env",
     "/server/.env.example",
     "/_qa_run_local.py",
+    "/_qa_verify_fixes.py",
     "/_qa_findings.json",
     "/_qa_report_full.json",
+    "/_qa_reverify.json",
+    "/changed.tar",
+    "/youpi-pg.tar.gz",
+    "/nastroblu.tar.gz",
     "/netlify.toml",
     "/.gitignore",
   ]);
 
   const DENY_PREFIXES = ["/server/", "/deploy/", "/node_modules/", "/.git/", "/.netlify/"];
-  const DENY_EXT = /\.(md|sh|yml|yaml|env|log|lock|map)$/i;
+  const DENY_EXT = /\.(md|sh|yml|yaml|env|log|lock|map|py|tar|gz|tgz|zip|bak|sql)$/i;
 
   app.use((req, res, next) => {
     const p = req.path || "";
@@ -320,10 +327,6 @@ function mountSeoRoutes(app) {
         "Disallow: /api/",
         "Disallow: /account.html",
         "Disallow: /account",
-        "Disallow: /docker-compose.yml",
-        "Disallow: /.env",
-        "Disallow: /server/",
-        "Disallow: /deploy/",
         "",
         `Sitemap: ${SITE}/sitemap.xml`,
         "",
@@ -382,10 +385,18 @@ function mountSeoRoutes(app) {
             keywords,
             jsonLd: productJsonLd(product),
           });
+          res.set("Cache-Control", "public, max-age=300");
+          return res.type("html").send(html);
         }
       }
 
-      res.set("Cache-Control", "public, max-age=300");
+      res.status(404);
+      res.set("X-Robots-Tag", "noindex, nofollow");
+      res.set("Cache-Control", "no-store");
+      html = html.replace(
+        /<meta name="robots" content="[^"]*"\s*\/?>/i,
+        '<meta name="robots" content="noindex, nofollow" />'
+      );
       res.type("html").send(html);
     } catch (err) {
       console.error("product seo serve error", err);

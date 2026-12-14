@@ -37,10 +37,10 @@ module.exports = {
   nodeEnv,
   googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || "",
   googlePlaceId: process.env.GOOGLE_PLACE_ID || "",
-  // YouPI-PG (self-hosted UPI gateway). Leave YOUPI_HOST empty to keep online payment switched off.
-  youpiHost: (process.env.YOUPI_HOST || "").replace(/\/+$/, ""),
-  youpiPublicKey: process.env.YOUPI_PUBLIC_KEY || "",
-  youpiWebhookSecret: process.env.YOUPI_WEBHOOK_SECRET || "",
+  // Razorpay. Leave the key empty to keep online payment switched off.
+  razorpayKeyId: process.env.RAZORPAY_KEY_ID || "",
+  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || "",
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || "",
   googleMapsUrl:
     process.env.GOOGLE_MAPS_URL || "https://www.google.com/maps?cid=11786458721880673435",
   googleReviewsUrl:

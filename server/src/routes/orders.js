@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const Product = require("../models/Product");
 const Customer = require("../models/Customer");
@@ -10,16 +11,36 @@ const config = require("../config");
 
 const router = express.Router();
 
+const Counter =
+  mongoose.models.OrderCounter ||
+  mongoose.model(
+    "OrderCounter",
+    new mongoose.Schema({
+      _id: String,
+      seq: { type: Number, default: 0 },
+    })
+  );
+
 async function nextOrderNumber() {
   const day = new Date();
   const y = day.getUTCFullYear();
   const m = String(day.getUTCMonth() + 1).padStart(2, "0");
   const d = String(day.getUTCDate()).padStart(2, "0");
   const prefix = `NB-${y}${m}${d}`;
-  const count = await Order.countDocuments({
-    orderNumber: new RegExp(`^${prefix}`),
+  const existing = await Order.countDocuments({
+    orderNumber: new RegExp(`^${prefix}-`),
   });
-  const seq = String(count + 1).padStart(4, "0");
+  await Counter.updateOne(
+    { _id: prefix },
+    { $max: { seq: existing } },
+    { upsert: true }
+  );
+  const counter = await Counter.findOneAndUpdate(
+    { _id: prefix },
+    { $inc: { seq: 1 } },
+    { new: true }
+  );
+  const seq = String(counter.seq).padStart(4, "0");
   return `${prefix}-${seq}`;
 }
 
@@ -181,9 +202,9 @@ router.post("/", requireCustomer, async (req, res) => {
 
     const subtotal = items.reduce((s, i) => s + i.lineTotal, 0);
 
-    // "upi" = pay online through YouPI-PG; anything else keeps the WhatsApp / COD flow.
+    // "upi" = pay online through Razorpay; anything else keeps the WhatsApp / COD flow.
     const payOnline = String(req.body.paymentMethod || "") === "upi";
-    if (payOnline && !(config.youpiHost && config.youpiPublicKey)) {
+    if (payOnline && !(config.razorpayKeyId && config.razorpayKeySecret)) {
       return res.status(400).json({ error: "Online payment is not available right now" });
     }
 
@@ -205,7 +226,7 @@ router.post("/", requireCustomer, async (req, res) => {
       shippingAddress,
       status: "pending",
       paymentStatus: "unpaid",
-      paymentMethod: payOnline ? "upi_youpi" : "whatsapp_cod",
+      paymentMethod: payOnline ? "online_razorpay" : "whatsapp_cod",
       channel: payOnline ? "web" : "whatsapp",
       notes: String(req.body.notes || "").trim().slice(0, 500),
     });
@@ -238,12 +259,23 @@ router.get("/admin/all", requireAdmin, async (req, res) => {
   try {
     const filter = {};
     if (req.query.status) filter.status = req.query.status;
-    const orders = await Order.find(filter)
-      .populate("customer", "name email phone address createdAt lastLoginAt")
-      .sort({ createdAt: -1 })
-      .limit(200);
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 200));
+    const skip = (page - 1) * limit;
+    const [orders, total] = await Promise.all([
+      Order.find(filter)
+        .populate("customer", "name email phone address createdAt lastLoginAt")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      Order.countDocuments(filter),
+    ]);
 
     res.json({
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit) || 1,
       orders: orders.map((o) => {
         const pub = o.toPublic();
         const live = o.customer && o.customer._id ? o.customer : null;
@@ -338,8 +370,8 @@ router.post("/:id/whatsapp-sent", requireCustomer, async (req, res) => {
     if (order.status === "cancelled") {
       return res.status(400).json({ error: "This order was cancelled" });
     }
-    // A UPI order is confirmed by the verified payment webhook, never by a WhatsApp tap.
-    if (order.paymentMethod === "upi_youpi" && order.paymentStatus !== "paid") {
+    // An online-paid order is confirmed by the verified payment, never by a WhatsApp tap.
+    if (order.paymentMethod === "online_razorpay" && order.paymentStatus !== "paid") {
       return res.json({ order: order.toPublic() });
     }
     if (order.status === "pending") {

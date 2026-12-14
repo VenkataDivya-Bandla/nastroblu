@@ -27,13 +27,11 @@
     }
   }
 
-  function setToken(token) {
+  function setToken(_token) {
+    // The session lives in the HttpOnly cookie. Do not keep the JWT
+    // where page scripts can read it.
     try {
-      if (token) {
-        localStorage.setItem(TOKEN_KEY, token);
-      } else {
-        localStorage.removeItem(TOKEN_KEY);
-      }
+      localStorage.removeItem(TOKEN_KEY);
     } catch (e) {}
   }
 
@@ -402,16 +400,6 @@
       if (!/^[1-9]\d{5}$/.test(v)) {
         return fail(
           "Enter a valid 6-digit PIN code"
-        );
-      }
-
-      if (
-        ["500", "501", "502"].indexOf(
-          v.slice(0, 3)
-        ) === -1
-      ) {
-        return fail(
-          "We don’t deliver to this PIN code yet"
         );
       }
 
@@ -805,9 +793,11 @@
             '<img src="' +
             escapeHtml(
               p.image ||
-              "assets/products/grains.jpg"
+              "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
             ) +
-            '" alt="" onerror="this.onerror=null;this.src=\'assets/products/grains.jpg\'" />' +
+            '" alt=""' +
+            (p.image ? "" : ' class="nb-sk nb-img-missing"') +
+            ' onerror="this.onerror=null;this.classList.add(\'nb-sk\',\'nb-img-missing\');this.src=\'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7\'" />' +
 
             "</a>" +
 
@@ -1166,6 +1156,18 @@
             ) !== tab;
         }
       );
+
+    var heading = document.querySelector("#authGate h1");
+    var lede = document.querySelector("#authGate .account-lede");
+    if (heading) {
+      heading.textContent = tab === "register" ? "Create your account" : "Welcome back";
+    }
+    if (lede) {
+      lede.textContent =
+        tab === "register"
+          ? "Use any email address. Phone is optional. We’ll email you a code to verify it."
+          : "Sign in to save your details for faster WhatsApp orders. New here? Create an account in a minute.";
+    }
   }
 
   async function refreshSession() {
@@ -1215,13 +1217,13 @@
     var email =
       V.email(
         val("regEmail"),
-        true
+        false
       );
 
     var phone =
       V.phone(
         val("regPhone"),
-        true
+        false
       );
 
     var pairs = [
@@ -1561,6 +1563,28 @@
         50
       );
     }
+
+    startResendCooldown(60);
+  }
+
+  function startResendCooldown(seconds) {
+    var button = $("resendLoginOtpBtn");
+    if (!button) return;
+    var left = seconds;
+    if (state.resendTimer) clearInterval(state.resendTimer);
+    button.disabled = true;
+    button.textContent = "Resend code (" + left + "s)";
+    state.resendTimer = setInterval(function () {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(state.resendTimer);
+        state.resendTimer = null;
+        button.disabled = false;
+        button.textContent = "Resend code";
+        return;
+      }
+      button.textContent = "Resend code (" + left + "s)";
+    }, 1000);
   }
 
   /* =========================================================
@@ -1766,6 +1790,7 @@
           "A new verification code has been sent to your email.",
         false
       );
+      startResendCooldown(60);
 
     } catch (err) {
       showLoginOtpMessage(
@@ -1775,7 +1800,7 @@
       );
 
     } finally {
-      if (button) {
+      if (button && !state.resendTimer) {
         button.textContent =
           button.dataset.label ||
           "Resend code";
@@ -1817,6 +1842,37 @@
   /* =========================================================
    * LOGOUT
    * ======================================================= */
+
+  async function onExportData() {
+    try {
+      var data = await api("/export");
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "nastroblu-account.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showMsg($("dashMsg"), err.message || "Could not download your data.", true);
+    }
+  }
+
+  async function onDeleteAccount() {
+    var typed = window.prompt("This permanently deletes your account. Type DELETE to confirm.");
+    if (typed !== "DELETE") return;
+    try {
+      await api("/me", { method: "DELETE" });
+      setToken("");
+      setLoggedInUI(null);
+      switchTab("login");
+      showMsg($("loginMsg"), "Your account has been deleted.", false);
+    } catch (err) {
+      showMsg($("dashMsg"), err.message || "Could not delete the account.", true);
+    }
+  }
 
   async function onLogout() {
     try {
@@ -2319,6 +2375,22 @@
           );
       }
 
+      if ($("exportDataBtn")) {
+        $("exportDataBtn").addEventListener("click", onExportData);
+      }
+
+      if ($("deleteAccountBtn")) {
+        $("deleteAccountBtn").addEventListener("click", onDeleteAccount);
+      }
+
+      if (window.Nastro && window.Nastro.updateCartBadges) {
+        window.Nastro.updateCartBadges();
+      }
+
+      window.addEventListener("pageshow", function (event) {
+        if (event.persisted) window.location.reload();
+      });
+
       /* =====================================================
        * Wishlist event delegation
        * =================================================== */
@@ -2482,16 +2554,25 @@
 
       if (
         toggle &&
-        links
+        links &&
+        !toggle.dataset.nbNavWired
       ) {
+        toggle.dataset.nbNavWired = "1";
         toggle.addEventListener(
           "click",
           function () {
-            links.classList.toggle(
+            var open = links.classList.toggle(
               "open"
             );
+            toggle.setAttribute("aria-expanded", open ? "true" : "false");
           }
         );
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape" && links.classList.contains("open")) {
+            links.classList.remove("open");
+            toggle.setAttribute("aria-expanded", "false");
+          }
+        });
       }
     }
   );

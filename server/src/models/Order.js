@@ -65,6 +65,7 @@ const orderSchema = new mongoose.Schema(
     channel: { type: String, default: "whatsapp", index: true },
     payment: {
       gateway: { type: String, default: "" },
+      razorpayOrderId: { type: String, default: "", index: true },
       paymentId: { type: String, default: "" },
       utr: { type: String, default: "" },
       amountPaise: { type: Number, default: 0 },

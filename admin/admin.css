@@ -221,7 +221,8 @@ button.danger { background: #fff; color: #9b1c1c; border-color: #f0c0c0; }
   font-size: 0.8rem;
 }
 .customer-stat b { display: block; color: var(--wine); font-size: 1rem; }
-.orders-table-wrap { overflow: auto; max-height: calc(100vh - 220px); }
+#appView { max-width: 100%; overflow-x: hidden; }
+.orders-table-wrap { overflow: auto; max-height: calc(100vh - 220px); max-width: 100%; }
 .orders-table {
   width: 100%;
   border-collapse: collapse;

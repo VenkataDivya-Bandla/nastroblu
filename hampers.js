@@ -4,7 +4,7 @@
 (function () {
   var STORE_KEY = "nb_hamper_basket";
   var OLD_STORE_KEY = "nb_hamper_draft";
-  var FALLBACK_IMG = "assets/products/grains.jpg";
+  var BLANK_IMG = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
   var GROUP_META = {
     pantry: { label: "Pantry", blurb: "Elaichi, honey, squash, ghee, bhujia, roasted gram and saffron" },
@@ -39,11 +39,17 @@
     { id: "mava-choco-barfi-250g", group: "sweets", sizeLabel: "" },
   ];
 
-  var catalog = window.NASTRO_CATALOG || { products: [], categories: [] };
+  var boot = window.NastroCatalogBoot;
+  var cachedLive = boot ? boot.readCached() : null;
+  var catalog = {
+    products: cachedLive && Array.isArray(cachedLive.products) ? cachedLive.products : [],
+    categories: (cachedLive && cachedLive.categories) || [],
+  };
   var LIST = [];
   var BY_ID = {};
   var hamperTitle = "Nastro Blu Gift Hamper";
   var hamperBlurb = "Pick from this curated list of pantry staples, dry fruits and mithai.";
+  var hamperLoadStatus = cachedLive ? "ready" : "loading"; // "loading" | "ready" | "error"
 
   function mapProduct(p, extra) {
     extra = extra || {};
@@ -64,7 +70,7 @@
       name: p.name,
       price: Number(s.price) || Number(p.price) || 0,
       unit: extra.sizeLabel || s.label || p.unit || "",
-      img: p.image || FALLBACK_IMG,
+      img: p.image || "",
       cat: p.category,
       group: extra.group || "pantry",
       note: extra.note || "",
@@ -91,7 +97,37 @@
     });
   }
 
-  rebuildFromCatalog(FALLBACK_ITEMS);
+  function hamperBrowseSkeletonHtml(count) {
+    var cards = [];
+    for (var i = 0; i < (count || 6); i++) {
+      cards.push(
+        '<article class="hb-pcard hb-pcard--skeleton" aria-hidden="true">' +
+        '<div class="hb-pcard__img nb-sk"></div>' +
+        '<div class="nb-sk nb-sk--title" style="margin-top:.35rem"></div>' +
+        '<div class="nb-sk nb-sk--line"></div>' +
+        '<div class="hb-row" style="margin-top:auto;padding-top:.55rem">' +
+        '<div class="nb-sk" style="height:1.15rem;width:36%"></div>' +
+        '<div class="nb-sk" style="height:2.1rem;width:46%;border-radius:999px"></div>' +
+        "</div></article>"
+      );
+    }
+    return '<div class="hb-pgrid">' + cards.join("") + "</div>";
+  }
+
+  function hamperBuilderSkeletonHtml(count) {
+    var rows = [];
+    for (var i = 0; i < (count || 4); i++) {
+      rows.push(
+        '<div class="hb-item hb-item--skeleton" aria-hidden="true">' +
+        '<div class="hb-sk-img nb-sk"></div>' +
+        '<div class="info" style="display:grid;gap:.45rem">' +
+        '<div class="nb-sk nb-sk--title" style="width:55%"></div>' +
+        '<div class="nb-sk nb-sk--line" style="width:35%"></div>' +
+        "</div></div>"
+      );
+    }
+    return rows.join("");
+  }
 
   var rupee = function (n) {
     return "₹" + Math.round(n).toLocaleString("en-IN");
@@ -104,9 +140,11 @@
   var imgTag = function (src) {
     return (
       '<img src="' +
-      esc(src) +
-      '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'' +
-      FALLBACK_IMG +
+      esc(src || BLANK_IMG) +
+      '" alt="" loading="lazy"' +
+      (src ? "" : ' class="nb-sk nb-img-missing"') +
+      ' onerror="this.onerror=null;this.classList.add(\'nb-sk\',\'nb-img-missing\');this.src=\'' +
+      BLANK_IMG +
       '\'">'
     );
   };
@@ -164,6 +202,16 @@
       return false;
     }
     var customer = me && me.customer;
+    var custAddr = (customer && customer.address) || {};
+    var shipAddr = {
+      name: (customer && customer.name) || "",
+      phone: (customer && customer.phone) || "",
+      line1: custAddr.line1 || "",
+      line2: custAddr.line2 || "",
+      city: custAddr.city || "",
+      state: custAddr.state || "",
+      pincode: custAddr.pincode || "",
+    };
     try {
       var res = await fetch("/api/orders", {
         method: "POST",
@@ -174,7 +222,7 @@
             var p = BY_ID[id];
             return { productId: id, size: p.unit, qty: items[id] };
           }),
-          shippingAddress: (customer && customer.address) || {},
+          shippingAddress: shipAddr,
           notes: "Gift hamper — separate from shop cart",
         }),
       });
@@ -336,19 +384,9 @@
     return out;
   }
 
-  async function loadHamperConfig() {
-    try {
-      var pres = await fetch("/api/products");
-      if (pres.ok) {
-        var pdata = await pres.json();
-        if (pdata && Array.isArray(pdata.products)) {
-          catalog = { products: pdata.products, categories: pdata.categories || [] };
-        }
-      }
-    } catch (e) {}
-    if (window.NASTRO_CATALOG && window.NASTRO_CATALOG.products && !(catalog.products || []).length) {
-      catalog = window.NASTRO_CATALOG;
-    }
+  function applyCatalogToHamper(pdata) {
+    catalog = { products: pdata.products || [], categories: pdata.categories || [] };
+    hamperLoadStatus = "ready";
     var saved = parseHamperProduct(
       (catalog.products || []).filter(function (p) {
         return p.id === "gift-hamper";
@@ -358,9 +396,56 @@
       if (saved.title) hamperTitle = saved.title;
       if (saved.blurb) hamperBlurb = saved.blurb;
       rebuildFromCatalog(mergeHamperItems(saved.items, false));
-      if (LIST.length) return;
+      if (LIST.length) return true;
     }
     rebuildFromCatalog(FALLBACK_ITEMS);
+    return true;
+  }
+
+  if (hamperLoadStatus === "ready") {
+    applyCatalogToHamper(catalog);
+  }
+
+  async function loadHamperConfig(forceRefresh) {
+    var hadReady = hamperLoadStatus === "ready" && LIST.length > 0;
+    if (!hadReady) hamperLoadStatus = "loading";
+
+    var result;
+    if (boot) {
+      result = await (forceRefresh ? boot.refreshLive() : boot.fetchLive());
+    } else {
+      result = { ok: false, data: null };
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          var pres = await fetch("/api/products");
+          if (!pres.ok) throw new Error("api");
+          var raw = await pres.json();
+          if (raw && Array.isArray(raw.products)) {
+            result = { ok: true, data: raw };
+            break;
+          }
+          throw new Error("invalid");
+        } catch (e) {
+          if (attempt === 0) {
+            await new Promise(function (r) { setTimeout(r, 350); });
+          }
+        }
+      }
+    }
+
+    if (result && result.ok && result.data) {
+      var prevJson = hadReady ? JSON.stringify(LIST) : "";
+      applyCatalogToHamper(result.data);
+      return { ok: true, changed: !hadReady || prevJson !== JSON.stringify(LIST) };
+    }
+
+    if (!hadReady) {
+      catalog = { products: [], categories: [] };
+      LIST = [];
+      BY_ID = {};
+      hamperLoadStatus = "error";
+    }
+    return { ok: false, changed: false };
   }
 
   function initListing() {
@@ -372,16 +457,28 @@
     var titleEl = document.getElementById("hb-list-title");
     var subEl = document.getElementById("hb-list-sub");
 
-    var heroNames = ["Kaju Katli", "Walnuts", "Raw Honey"];
-    document.getElementById("hb-hero-art").innerHTML = heroNames
-      .map(function (n) {
-        var p = LIST.filter(function (x) {
-          return x.name === n;
-        })[0];
-        if (!p) p = LIST[0];
-        return p ? "<div>" + imgTag(p.img) + "<span>" + esc(p.name) + "</span></div>" : "";
-      })
-      .join("");
+    function drawHeroArt() {
+      var heroArtEl = document.getElementById("hb-hero-art");
+      if (!heroArtEl) return;
+      if (hamperLoadStatus !== "ready") {
+        heroArtEl.innerHTML =
+          '<div class="nb-sk" aria-hidden="true"></div>' +
+          '<div class="nb-sk" aria-hidden="true"></div>' +
+          '<div class="nb-sk" aria-hidden="true"></div>';
+        return;
+      }
+      var heroNames = ["Kaju Katli", "Walnuts", "Raw Honey"];
+      heroArtEl.innerHTML = heroNames
+        .map(function (n) {
+          var p = LIST.filter(function (x) {
+            return x.name === n;
+          })[0];
+          if (!p) p = LIST[0];
+          return p ? "<div>" + imgTag(p.img) + "<span>" + esc(p.name) + "</span></div>" : "";
+        })
+        .join("");
+    }
+    drawHeroArt();
 
     function firstInGroup(g) {
       for (var i = 0; i < LIST.length; i++) {
@@ -444,6 +541,19 @@
     function drawBrowse() {
       if (titleEl) titleEl.textContent = hamperTitle;
       if (subEl) subEl.textContent = hamperBlurb;
+      if (hamperLoadStatus === "loading") {
+        host.innerHTML = hamperBrowseSkeletonHtml(6);
+        return;
+      }
+      if (hamperLoadStatus === "error") {
+        host.innerHTML =
+          '<div class="shop-retry" role="status" style="margin-bottom:1rem">' +
+          "<span>Unable to load live hamper items right now.</span>" +
+          '<button type="button" class="btn btn--ghost" data-retry-hamper>Retry</button>' +
+          "</div>" +
+          hamperBrowseSkeletonHtml(6);
+        return;
+      }
       var groups = group === "all" ? GROUP_ORDER : [group];
       host.innerHTML = groups
         .map(function (g) {
@@ -665,6 +775,15 @@
           "</div></div>";
         return;
       }
+      if (hamperLoadStatus === "error") {
+        list.innerHTML =
+          '<div class="shop-retry" role="status">' +
+          "<span>Unable to load live hamper items right now.</span>" +
+          '<button type="button" class="btn btn--ghost" data-retry-hamper>Retry</button>' +
+          "</div>" +
+          hamperBuilderSkeletonHtml(4);
+        return;
+      }
       var ids = idsNow();
       list.innerHTML = ids.length
         ? ids
@@ -710,6 +829,15 @@
           '<a class="btn btn--ghost" style="border-color:var(--wine);color:var(--wine)" href="account.html">View my orders</a>';
         return;
       }
+      if (hamperLoadStatus === "error") {
+        list.innerHTML =
+          '<div class="shop-retry" role="status">' +
+          "<span>Unable to load live hamper items right now.</span>" +
+          '<button type="button" class="btn btn--ghost" data-retry-hamper>Retry</button>' +
+          "</div>" +
+          hamperBuilderSkeletonHtml(4);
+        return;
+      }
       var ids = idsNow();
       var count = ids.reduce(function (s, id) {
         return s + items[id];
@@ -731,10 +859,11 @@
       setHead();
       drawList();
       drawPanel();
-      if (!(thanks && thanks.ok)) writeDraft(items);
+      if (hamperLoadStatus === "ready" && !(thanks && thanks.ok)) writeDraft(items);
     }
 
     document.addEventListener("click", function (e) {
+      if (e.target.closest("#cartDrawer, #navLinks, [data-rm]")) return;
       var t = e.target.closest("[data-inc],[data-dec],[data-del],[data-cart],[data-clear]");
       if (!t || t.disabled) return;
       var d = t.dataset;
@@ -790,10 +919,41 @@
     draw();
   }
 
+  function showLoadingShell() {
+    var heroArtEl = document.getElementById("hb-hero-art");
+    if (heroArtEl) {
+      heroArtEl.innerHTML =
+        '<div class="nb-sk" aria-hidden="true"></div>' +
+        '<div class="nb-sk" aria-hidden="true"></div>' +
+        '<div class="nb-sk" aria-hidden="true"></div>';
+    }
+    var browseEl = document.getElementById("hb-browse");
+    if (browseEl) browseEl.innerHTML = hamperBrowseSkeletonHtml(6);
+    var productsEl = document.getElementById("hb-products");
+    if (productsEl) productsEl.innerHTML = hamperBuilderSkeletonHtml(4);
+  }
+
+  function renderAfterLoad() {
+    if (document.getElementById("hb-browse")) initListing();
+    if (document.getElementById("hb-products")) initBuilder();
+  }
+
+  document.addEventListener("click", function (e) {
+    var retryBtn = e.target.closest("[data-retry-hamper]");
+    if (!retryBtn) return;
+    showLoadingShell();
+    loadHamperConfig(true).then(renderAfterLoad);
+  });
+
   document.addEventListener("DOMContentLoaded", function () {
-    loadHamperConfig().then(function () {
-      if (document.getElementById("hb-browse")) initListing();
-      if (document.getElementById("hb-products")) initBuilder();
-    });
+    if (hamperLoadStatus === "ready" && LIST.length) {
+      renderAfterLoad();
+      loadHamperConfig(false).then(function (info) {
+        if (info && info.changed) renderAfterLoad();
+      });
+    } else {
+      showLoadingShell();
+      loadHamperConfig(false).then(renderAfterLoad);
+    }
   });
 })();

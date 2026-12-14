@@ -87,6 +87,21 @@
  return p;
  }
 
+ var seedCats =
+ global.NASTRO_CATALOG && Array.isArray(global.NASTRO_CATALOG.categories)
+ ? global.NASTRO_CATALOG.categories
+ : [];
+ var boot = global.NastroCatalogBoot;
+ var cachedLive = boot ? boot.readCached() : null;
+ var initialProducts =
+ cachedLive && Array.isArray(cachedLive.products) ? cachedLive.products : [];
+ initialProducts.forEach(alignProductPrice);
+ // Keep category metadata + live sessionStorage cache only (never stale products.js data)
+ global.NASTRO_CATALOG = {
+ categories: (cachedLive && cachedLive.categories) || seedCats,
+ products: initialProducts,
+ };
+
  function findProduct(id) {
  var catalog = global.NASTRO_CATALOG;
  if (!catalog) return null;
@@ -96,21 +111,40 @@
  return alignProductPrice(p);
  }
 
- async function loadCatalogFromApi() {
+ async function loadCatalogFromApi(forceRefresh) {
+ var result;
+ if (boot) {
+ result = await (forceRefresh ? boot.refreshLive() : boot.fetchLive());
+ } else {
+ result = { ok: false, data: null };
+ for (var attempt = 0; attempt < 2; attempt++) {
  try {
  var res = await fetch("/api/products");
  if (!res.ok) throw new Error("api");
- var data = await res.json();
- if (data && Array.isArray(data.products) && data.products.length) {
+ var raw = await res.json();
+ if (raw && Array.isArray(raw.products)) {
+ result = { ok: true, data: raw };
+ break;
+ }
+ throw new Error("invalid");
+ } catch (err) {
+ if (attempt === 0) {
+ await new Promise(function (r) { setTimeout(r, 350); });
+ }
+ }
+ }
+ }
+ if (result && result.ok && result.data) {
+ var data = result.data;
  data.products.forEach(alignProductPrice);
  global.NASTRO_CATALOG = {
  categories: data.categories || (global.NASTRO_CATALOG && global.NASTRO_CATALOG.categories) || [],
  products: data.products,
  };
+ syncCartPrices();
+ return { ok: true, products: data.products };
  }
- } catch (err) {
- console.warn("Using local catalog fallback", err);
- }
+ return { ok: false, products: [] };
  }
 
  function isUnavailable(p) {
@@ -139,7 +173,14 @@
  return s.label === i.size;
  }) || (p.sizes && p.sizes[0]);
  if (!size) return i;
- if (i.price !== size.price || i.name !== p.name) {
+ var nextSku = size.sku || p.sku || "";
+ if (
+ i.price !== size.price ||
+ i.name !== p.name ||
+ i.image !== p.image ||
+ i.size !== size.label ||
+ (i.sku || "") !== nextSku
+ ) {
  changed = true;
  return Object.assign({}, i, {
  name: p.name,
@@ -147,7 +188,7 @@
  image: p.image,
  size: size.label,
  key: p.id + "::" + size.label,
- sku: size.sku || p.sku,
+ sku: nextSku,
  });
  }
  return i;
@@ -245,9 +286,105 @@
 
  function updateCartBadges() {
  var n = String(cartCount());
- document.querySelectorAll("[data-cart-count]").forEach(function (el) {
+ document.querySelectorAll("#cartCount, [data-cart-count]").forEach(function (el) {
  el.textContent = n;
  });
+ }
+
+ function refreshAccountLabel() {
+ var labels = document.querySelectorAll("[data-account-label]");
+ if (!labels.length) return;
+ fetch("/api/customer/me", { credentials: "include", cache: "no-store" })
+ .then(function (res) {
+ return res.ok ? res.json() : null;
+ })
+ .then(function (data) {
+ var signedIn = !!(data && data.customer);
+ if (signedIn) global.__NASTRO_CUSTOMER = data.customer;
+ labels.forEach(function (el) {
+ el.textContent = signedIn ? "Account" : "Login";
+ });
+ })
+ .catch(function () {});
+ }
+
+ var BUILD_VERSION = "v2026.12.11";
+
+ function highlightActiveNav() {
+ var path = (window.location.pathname || "/").toLowerCase();
+ var file = path.split("/").pop() || "index.html";
+ document.querySelectorAll("#navLinks a[href]").forEach(function (a) {
+ var href = (a.getAttribute("href") || "").trim();
+ if (!href || href.indexOf("http") === 0 || href.charAt(0) === "#") return;
+ var cleanHref = href.split("?")[0].toLowerCase();
+ var target = cleanHref.split("#")[0] || "index.html";
+ var hash = cleanHref.indexOf("#") !== -1 ? cleanHref.slice(cleanHref.indexOf("#")) : "";
+ var isMatch =
+ (file === "category.html" || file === "product.html")
+ ? hash === "#categories"
+ : file === "hamper-builder.html"
+ ? target === "hampers.html"
+ : !hash && target === file;
+ if (isMatch) {
+ a.setAttribute("aria-current", "page");
+ } else {
+ a.removeAttribute("aria-current");
+ }
+ });
+ }
+
+ function stampFooterVersion() {
+ document.querySelectorAll(".foot__bottom").forEach(function (el) {
+ if (el.querySelector(".foot__ver")) return;
+ var span = document.createElement("span");
+ span.className = "foot__ver";
+ span.textContent = BUILD_VERSION;
+ el.appendChild(span);
+ });
+ }
+
+ function wireSharedUi() {
+ var toggle = document.getElementById("navToggle");
+ var links = document.getElementById("navLinks");
+ if (toggle && links && !toggle.dataset.nbNavWired) {
+ toggle.dataset.nbNavWired = "1";
+ toggle.addEventListener("click", function () {
+ var open = links.classList.toggle("open");
+ toggle.setAttribute("aria-expanded", open ? "true" : "false");
+ });
+ document.addEventListener("keydown", function (e) {
+ if (e.key === "Escape" && links.classList.contains("open")) {
+ links.classList.remove("open");
+ toggle.setAttribute("aria-expanded", "false");
+ }
+ });
+ }
+ var printBtn = document.getElementById("printOrder");
+ if (printBtn && !printBtn.dataset.nbPrintWired) {
+ printBtn.dataset.nbPrintWired = "1";
+ printBtn.addEventListener("click", function () {
+ window.print();
+ });
+ }
+ document.querySelectorAll(".reveal").forEach(function (el) {
+ el.classList.add("in");
+ });
+ }
+
+ if (document.readyState === "loading") {
+ document.addEventListener("DOMContentLoaded", function () {
+ updateCartBadges();
+ refreshAccountLabel();
+ highlightActiveNav();
+ stampFooterVersion();
+ wireSharedUi();
+ });
+ } else {
+ updateCartBadges();
+ refreshAccountLabel();
+ highlightActiveNav();
+ stampFooterVersion();
+ wireSharedUi();
  }
 
  global.Nastro = {

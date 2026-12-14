@@ -31,7 +31,10 @@
   function validateName(raw) {
     var v = String(raw || "").trim().replace(/\s+/g, " ");
     if (!v) return "Name is required";
+    if (/[<>]/.test(v)) return "Name contains invalid characters";
+    if (!/^\p{L}/u.test(v)) return "Name must start with a letter (no numbers or special characters)";
     if (v.length < 3 || v.length > 60) return "Name must be between 3 and 60 characters";
+    if (!/^[\p{L}][\p{L}\p{M}\s.'’\-]*$/u.test(v)) return "Name can contain only letters, spaces, . ' and -";
     return "";
   }
 
@@ -153,7 +156,7 @@
 
   function deliveryNoteHtml() {
     return (
-      '<p class="delivery-fee-note">Delivery charges applicable. We’ll confirm the amount on WhatsApp. ' +
+      '<p class="delivery-fee-note">Tax included, shipping calculated at checkout.<br>Delivery charges applicable. We’ll confirm the amount on WhatsApp. ' +
       '<a href="shipping.html">Shipping policy</a></p>'
     );
   }
@@ -166,7 +169,7 @@
     p.id = "deliveryFeeNote";
     p.className = "delivery-fee-note";
     p.innerHTML =
-      'Delivery charges applicable. We’ll confirm the amount on WhatsApp. <a href="shipping.html">Shipping policy</a>';
+    'Tax included, shipping calculated at checkout.<br>Delivery charges applicable. We’ll confirm the amount on WhatsApp. <a href="shipping.html">Shipping policy</a>';
     if (total && total.nextSibling) foot.insertBefore(p, total.nextSibling);
     else foot.insertBefore(p, foot.firstChild);
   }
@@ -197,7 +200,7 @@
       (extra.maxlength ? ' maxlength="' + extra.maxlength + '"' : "") +
       " />" +
       (extra.hint ? '<span class="co-ok" id="' + id + '-ok"></span>' : "") +
-      '<span class="co-err" id="' +
+      '<span class="co-err" role="alert" aria-live="polite" id="' +
       id +
       '-err"></span></label>'
     );
@@ -545,32 +548,6 @@
       notes: notes,
       saveAddress: payload.saveAddress,
     };
-    function localPreview() {
-      var rows = session.opts.getItems() || [];
-      var items = rows.map(function (i) {
-        var qty = Number(i.qty) || 1;
-        var price = Number(i.price) || 0;
-        return {
-          productId: i.id || i.productId,
-          name: i.name || "",
-          size: i.size || i.unit || "",
-          qty: qty,
-          unitPrice: price,
-          lineTotal: Math.round(price * qty),
-          image: i.image || i.img || "",
-        };
-      });
-      var subtotal = items.reduce(function (s, i) {
-        return s + i.lineTotal;
-      }, 0);
-      return {
-        items: items,
-        subtotal: subtotal,
-        total: subtotal,
-        shippingAddress: payload.shippingAddress,
-        notes: body.notes,
-      };
-    }
 
     function goReview(preview) {
       try {
@@ -615,10 +592,6 @@
         return;
       }
       if (!res.ok) {
-        if (res.status === 404 || res.status === 405) {
-          goReview(localPreview());
-          return;
-        }
         if (data.fields) {
           var p = payload.gift ? "coGift" : "co";
           var ids = { name: p + "Name", phone: p + "Phone", line1: p + "Line1", city: p + "City", state: p + "State", pincode: p + "Pin" };
@@ -632,10 +605,6 @@
     } catch (err) {
       var msg = String((err && err.message) || "");
       var network = err && (err.name === "AbortError" || /fetch|network|abort/i.test(msg));
-      if (network) {
-        goReview(localPreview());
-        return;
-      }
       if (btn) {
         btn.disabled = false;
         btn.textContent = "Review order";

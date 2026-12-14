@@ -20,7 +20,8 @@
  <link rel="preconnect" href="https://fonts.googleapis.com" />
  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
- <link rel="stylesheet" href="styles.css?v=20261023" />
+ <link rel="stylesheet" href="styles.css?v=20261214b" />
+ <script src="catalog-boot.js?v=20261214c"></script>
 </head>
 <body>
  <div class="platform-bar">
@@ -47,6 +48,7 @@
         <a href="index.html#story">Our Story</a>
  <a href="index.html#believe">Beliefs</a>
  <a href="index.html#categories">Shop</a>
+ <a href="hampers.html">Hampers</a>
  <a href="about.html#about-us">About</a>
  <a href="index.html#visit">Visit</a>
  <a href="account.html#wishlist">Wishlist</a>
@@ -69,13 +71,13 @@
  <div class="shop-head">
  <div>
  <span class="eyebrow">Shop</span>
- <h2 class="display" id="shopTitle">All products</h2>
+ <h1 class="display" id="shopTitle">All products</h1>
  </div>
  <p id="productCount" style="color:var(--ink-soft);font-weight:600"></p>
  </div>
  <label class="shop-search" for="productSearch">
  <span class="shop-search__icon" aria-hidden="true">⌕</span>
- <input type="search" id="productSearch" placeholder="Search products by name, SKU, or category…" autocomplete="off" />
+ <input type="search" id="productSearch" inputmode="search" placeholder="Search products by name, SKU, or category…" autocomplete="off" />
  </label>
 
  <div class="filter-row" id="filterRow" role="toolbar" aria-label="Product categories"></div>
@@ -121,13 +123,13 @@
  </div>
  <div class="drawer__body" id="cartBody"></div>
  <div class="drawer__foot">
- <div class="drawer__total"><span>Total</span><span id="cartTotal">₹0</span></div>
+ <div class="drawer__total"><span>Total</span><span id="cartTotal" aria-live="polite">₹0</span></div>
  <p class="checkout-note" id="checkoutNote">Sign in required to place an order. Your order is saved to your account, then confirmed on WhatsApp.</p>
  <button type="button" class="btn btn--gold btn--block" id="checkoutWa">Checkout</button>
  </div>
  </aside>
 
- <div class="toast" id="toast" role="status"></div>
+ <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
  <footer class="foot">
  <div class="wrap foot__bottom" style="border:0;padding-top:0">
@@ -137,9 +139,9 @@
  </footer>
 
  <script src="products.js"></script>
- <script src="wishlist.js?v=20260718a"></script>
- <script src="app.js?v=20261017c"></script>
- <script src="checkout-flow.js?v=20261014c"></script>
+ <script src="wishlist.js?v=20261211"></script>
+ <script src="app.js?v=20261214c"></script>
+ <script src="checkout-flow.js?v=20261211"></script>
  <script src="delivery-info.js?v=20260804b"></script>
 </body>
 </html>

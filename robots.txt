@@ -9,9 +9,5 @@ Disallow: /admin/
 Disallow: /api/
 Disallow: /account.html
 Disallow: /account
-Disallow: /docker-compose.yml
-Disallow: /.env
-Disallow: /server/
-Disallow: /deploy/
 
 Sitemap: https://nastroblu.in/sitemap.xml

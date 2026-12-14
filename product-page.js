@@ -193,6 +193,25 @@
     var specSku = document.getElementById("specSku");
     if (specSku) specSku.innerHTML = "<code>" + escapeHtml(sku) + "</code>";
 
+    var specList = document.getElementById("specBullets");
+    if (specList) {
+      var base = Array.isArray(p.sizes) && p.sizes[0] ? p.sizes[0] : null;
+      var baseLabel = (base && base.label) || p.netQuantity || "";
+      var baseSku = (base && base.sku) || p.sku || "";
+      specList.innerHTML = (p.specifications || [])
+        .map(function (line) {
+          var next = String(line);
+          if (baseLabel && label && next.indexOf(baseLabel) !== -1) {
+            next = next.split(baseLabel).join(label);
+          }
+          if (baseSku && sku && next.indexOf(baseSku) !== -1) {
+            next = next.split(baseSku).join(sku);
+          }
+          return "<li>" + escapeHtml(next) + "</li>";
+        })
+        .join("");
+    }
+
     updateAddLabel(price);
   }
 
@@ -214,8 +233,10 @@
           return (
             '<div class="cart-item">' +
             '<img src="' +
-            escapeHtml(i.image) +
-            '" alt="" onerror="this.onerror=null;this.src=\'assets/products/grains.jpg\'" />' +
+            escapeHtml(i.image || "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7") +
+            '" alt=""' +
+            (i.image ? "" : ' class="nb-sk nb-img-missing"') +
+            ' onerror="this.onerror=null;this.classList.add(\'nb-sk\',\'nb-img-missing\');this.src=\'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7\'" />' +
             "<div><h4>" +
             escapeHtml(i.name) +
             '</h4><div class="meta">' +
@@ -273,9 +294,10 @@
     return (
       '<div class="pdp-skeleton" aria-busy="true" style="display:grid;gap:14px;max-width:560px;padding:32px 0">' +
       '<div class="sk" style="height:320px;border-radius:12px"></div>' +
-      '<div class="sk" style="height:18px;width:60%;border-radius:8px"></div>' +
-      '<div class="sk" style="height:18px;width:30%;border-radius:8px"></div>' +
-      '<div class="sk" style="height:18px;width:80%;border-radius:8px"></div>' +
+      '<div class="sk" style="height:22px;width:62%;border-radius:8px"></div>' +
+      '<div class="sk" style="height:16px;width:42%;border-radius:8px"></div>' +
+      '<div class="sk" style="height:24px;width:28%;border-radius:8px"></div>' +
+      '<div class="sk" style="height:44px;width:54%;border-radius:999px"></div>' +
       "</div>"
     );
   }
@@ -285,9 +307,10 @@
     var st = document.createElement("style");
     st.id = "pdpSkStyles";
     st.textContent =
-      ".sk{background:linear-gradient(90deg,#e8e0d0 25%,#f3ecdc 50%,#e8e0d0 75%);" +
-      "background-size:200% 100%;animation:pdpSk 1.2s infinite}" +
-      "@keyframes pdpSk{to{background-position:-200% 0}}";
+      ".sk{background:linear-gradient(90deg,#e5e7eb 25%,#f3f4f6 50%,#e5e7eb 75%);" +
+      "background-size:200% 100%;animation:pdpSk 1.3s ease-in-out infinite}" +
+      "@keyframes pdpSk{0%{background-position:200% 0}100%{background-position:-200% 0}}" +
+      "@media(prefers-reduced-motion:reduce){.sk{animation:none;background:#e5e7eb}}";
     document.head.appendChild(st);
   }
 
@@ -338,10 +361,12 @@
         : "") +
       (unavailable ? '<span class="pcard__soldout" aria-hidden="true">Sold out</span>' : "") +
       '<img src="' +
-      escapeHtml(p.image) +
+      escapeHtml(p.image || "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7") +
       '" alt="' +
       escapeHtml(p.name) +
-      '" width="640" height="640" fetchpriority="high" decoding="async" onerror="this.onerror=null;this.src=\'assets/products/grains.jpg\'" />' +
+      '" width="640" height="640" ' +
+      (p.image ? "" : 'class="nb-sk nb-img-missing" ') +
+      'fetchpriority="high" decoding="async" onerror="this.onerror=null;this.classList.add(\'nb-sk\',\'nb-img-missing\');this.src=\'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7\'" />' +
       "</div>" +
       '<div class="pdp__info">' +
       '<p class="pdp__brand">' +
@@ -399,13 +424,13 @@
       row("SKU", "<code></code>", "specSku") +
       row("Barcode (EAN)", "<code>" + escapeHtml(p.barcode || "") + "</code>") +
       row("Manufacturing / packed on", p.packedOn) +
-      row("Expiry / best before", p.bestBefore) +
+      row("Shelf life", p.bestBefore) +
       row("Ingredients", p.ingredients) +
       row("Storage", p.storage) +
       row("Origin / source", p.origin) +
       "</dl>" +
       (p.specifications && p.specifications.length
-        ? "<h3>Specifications</h3><ul class=\"pack-list\">" +
+        ? "<h3>Specifications</h3><ul class=\"pack-list\" id=\"specBullets\">" +
           p.specifications
             .map(function (s) {
               return "<li>" + escapeHtml(s) + "</li>";
@@ -768,17 +793,38 @@
     });
   }
 
+  function renderLoadError() {
+    var root = document.getElementById("productPage");
+    if (!root) return;
+    root.innerHTML =
+      '<div class="shop-retry" role="status" style="margin-top:1.5rem">' +
+      "<span>Unable to load live product details right now.</span>" +
+      '<button type="button" class="btn btn--ghost" id="pdpRetryBtn">Retry</button>' +
+      "</div>" +
+      skeletonHtml();
+    var btn = document.getElementById("pdpRetryBtn");
+    if (btn) {
+      btn.addEventListener("click", function () {
+        root.innerHTML = skeletonHtml();
+        refreshFromApi(true);
+      });
+    }
+  }
+
   /* ---------- background refresh from the API ---------- */
 
-  // The page is already drawn from the built-in catalog (products.js).
-  // This quietly fetches the live catalog and redraws only if this product changed.
-  function refreshFromApi() {
+  // Shows grey skeleton while loading and keeps skeleton + retry if API fails (never stale products.js).
+  function refreshFromApi(force) {
     if (!(window.Nastro && Nastro.loadCatalogFromApi)) {
-      if (!state.product) render(true, true);
+      if (!state.product) renderLoadError();
       return;
     }
-    Promise.resolve(Nastro.loadCatalogFromApi())
-      .then(function () {
+    Promise.resolve(Nastro.loadCatalogFromApi(force))
+      .then(function (result) {
+        if (result && result.ok === false) {
+          if (!state.product) renderLoadError();
+          return;
+        }
         var fresh = Nastro.findProduct(qs("id"));
         if (!fresh) {
           if (!state.product) render(true, true);
@@ -789,7 +835,7 @@
         }
       })
       .catch(function () {
-        if (!state.product) render(true, true);
+        if (!state.product) renderLoadError();
       });
   }
 
@@ -800,10 +846,31 @@
     renderCart();
     refreshFromApi();
 
-    document.getElementById("navToggle").addEventListener("click", function () {
-      document.getElementById("navLinks").classList.toggle("open");
+    var navToggleEl = document.getElementById("navToggle");
+    if (navToggleEl && !navToggleEl.dataset.nbNavWired) {
+      navToggleEl.dataset.nbNavWired = "1";
+      navToggleEl.addEventListener("click", function () {
+        var links = document.getElementById("navLinks");
+        var open = links.classList.toggle("open");
+        this.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    }
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      var links = document.getElementById("navLinks");
+      if (links && links.classList.contains("open")) {
+        links.classList.remove("open");
+        var toggle = document.getElementById("navToggle");
+        if (toggle) toggle.setAttribute("aria-expanded", "false");
+        return;
+      }
+      closeCart();
     });
-    document.getElementById("cartBtn").addEventListener("click", openCart);
+    document.getElementById("cartBtn").addEventListener("click", function () {
+      var links = document.getElementById("navLinks");
+      if (links) links.classList.remove("open");
+      openCart();
+    });
     document.getElementById("closeCart").addEventListener("click", closeCart);
     document.getElementById("overlay").addEventListener("click", closeCart);
     document.getElementById("cartBody").addEventListener("click", function (e) {

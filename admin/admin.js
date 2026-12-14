@@ -1,6 +1,9 @@
 (function () {
   var API = "/api";
-  var token = localStorage.getItem("nb-admin-token") || "";
+  var signedIn = false;
+  try {
+    localStorage.removeItem("nb-admin-token");
+  } catch (e) {}
   var products = [];
   var selectedId = null;
   var orders = [];
@@ -30,8 +33,10 @@
   async function api(path, options) {
     options = options || {};
     var headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
-    if (token) headers.Authorization = "Bearer " + token;
-    var res = await fetch(API + path, Object.assign({}, options, { headers: headers }));
+    var res = await fetch(
+      API + path,
+      Object.assign({}, options, { headers: headers, credentials: "include" })
+    );
     var data = await res.json().catch(function () {
       return {};
     });
@@ -528,12 +533,12 @@
 
   async function uploadImageFile(file) {
     if (!file) throw new Error("Choose an image file first");
-    if (!token) throw new Error("Please sign in first");
+    if (!signedIn) throw new Error("Please sign in first");
     var body = new FormData();
     body.append("image", file);
     var res = await fetch(API + "/uploads/image", {
       method: "POST",
-      headers: { Authorization: "Bearer " + token },
+      credentials: "include",
       body: body,
     });
     var data = await res.json().catch(function () {
@@ -559,9 +564,10 @@
           password: $("password").value,
         }),
       });
-      if (!data.token) throw new Error("Login succeeded but no token returned");
-      token = data.token;
-      localStorage.setItem("nb-admin-token", token);
+      if (!data.admin) throw new Error("Login succeeded but no admin profile returned");
+      signedIn = true;
+      localStorage.removeItem("nb-admin-token");
+      localStorage.setItem("nb-admin-active", String(Date.now()));
       $("adminEmail").textContent = (data.admin && data.admin.email) || "";
       showApp(true);
       await loadProducts();
@@ -584,9 +590,15 @@
     }
   });
 
-  $("btnLogout").addEventListener("click", function () {
-    token = "";
+  $("btnLogout").addEventListener("click", async function () {
+    signedIn = false;
     localStorage.removeItem("nb-admin-token");
+    localStorage.removeItem("nb-admin-active");
+    try {
+      await api("/auth/logout", { method: "POST" });
+    } catch (e) {}
+    if ($("email")) $("email").value = "";
+    if ($("password")) $("password").value = "";
     showApp(false);
   });
 
@@ -798,15 +810,27 @@
   async function loadCustomers() {
     if (!$("customersBody")) return;
     try {
-      var parts = [];
+      var baseParts = [];
       var q = $("customerSearch") && $("customerSearch").value.trim();
       var active = $("customerActiveFilter") && $("customerActiveFilter").value;
-      if (q) parts.push("q=" + encodeURIComponent(q));
-      if (active !== "" && active != null) parts.push("active=" + encodeURIComponent(active));
-      var path = "/customer/admin/all" + (parts.length ? "?" + parts.join("&") : "");
-      var data = await api(path);
-      customers = data.customers || [];
-      var meta = data.meta || {};
+      if (q) baseParts.push("q=" + encodeURIComponent(q));
+      if (active !== "" && active != null) baseParts.push("active=" + encodeURIComponent(active));
+      var page = 1;
+      var all = [];
+      var total = Infinity;
+      var meta = {};
+      while (all.length < total && page <= 20) {
+        var parts = baseParts.concat(["page=" + page, "limit=200"]);
+        var path = "/customer/admin/all?" + parts.join("&");
+        var data = await api(path);
+        var batch = data.customers || [];
+        all = all.concat(batch);
+        meta = data.meta || meta;
+        total = typeof data.total === "number" ? data.total : all.length;
+        if (!batch.length) break;
+        page += 1;
+      }
+      customers = all;
       if ($("customersMeta")) {
         $("customersMeta").textContent =
           (meta.total || customers.length) +
@@ -822,7 +846,9 @@
       }
     } catch (err) {
       $("customersBody").innerHTML =
-        '<tr><td colspan="7" class="meta">' + (err.message || "Could not load customers") + "</td></tr>";
+        '<tr><td colspan="7" class="meta">' +
+        escapeHtml((err && err.message) || "Could not load customers") +
+        "</td></tr>";
     }
   }
 
@@ -1041,9 +1067,23 @@
     if (!$("ordersBody")) return;
     try {
       var q = $("orderStatusFilter") && $("orderStatusFilter").value;
-      var path = "/orders/admin/all" + (q ? "?status=" + encodeURIComponent(q) : "");
-      var data = await api(path);
-      orders = data.orders || [];
+      var page = 1;
+      var all = [];
+      var total = Infinity;
+      while (all.length < total && page <= 20) {
+        var path =
+          "/orders/admin/all?page=" +
+          page +
+          "&limit=200" +
+          (q ? "&status=" + encodeURIComponent(q) : "");
+        var data = await api(path);
+        var batch = data.orders || [];
+        all = all.concat(batch);
+        total = typeof data.total === "number" ? data.total : all.length;
+        if (!batch.length) break;
+        page += 1;
+      }
+      orders = all;
       renderOrders();
       if (selectedOrderId) {
         var still = orders.find(function (o) {
@@ -1061,11 +1101,65 @@
     }
   }
 
+  function filteredOrdersList() {
+    var term = ($("orderSearch") && $("orderSearch").value || "").trim().toLowerCase();
+    if (!term) return orders;
+    return orders.filter(function (o) {
+      var c = o.customerDetails || o.customer || {};
+      var hay = [o.orderNumber, o.id, c.name, c.email, c.phone].join(" ").toLowerCase();
+      return hay.indexOf(term) !== -1;
+    });
+  }
+
+  function csvCell(v) {
+    var s = String(v == null ? "" : v);
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+
+  function downloadCsv(filename, headers, rows) {
+    var lines = [headers.map(csvCell).join(",")].concat(
+      rows.map(function (r) {
+        return r.map(csvCell).join(",");
+      })
+    );
+    var blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function renderOrders() {
     var body = $("ordersBody");
     var empty = $("ordersEmpty");
     if (!body) return;
-    if (!orders.length) {
+    var list = filteredOrdersList();
+    if ($("ordersSummary")) {
+      var totalAmt = list.reduce(function (s, o) {
+        return s + (Number(o.total) || 0);
+      }, 0);
+      var paidAmt = list.reduce(function (s, o) {
+        return s + (o.paymentStatus === "paid" ? Number(o.total) || 0 : 0);
+      }, 0);
+      var pendingCount = list.filter(function (o) {
+        return (o.status || "pending") === "pending";
+      }).length;
+      $("ordersSummary").textContent =
+        list.length +
+        " orders · Total ₹" +
+        totalAmt.toLocaleString("en-IN") +
+        " · Paid ₹" +
+        paidAmt.toLocaleString("en-IN") +
+        " · " +
+        pendingCount +
+        " pending. Click a row for customer details.";
+    }
+    if (!list.length) {
       body.innerHTML = "";
       if (empty) {
         empty.classList.remove("is-hidden");
@@ -1077,7 +1171,7 @@
       empty.classList.add("is-hidden");
       empty.hidden = true;
     }
-    body.innerHTML = orders
+    body.innerHTML = list
       .map(function (o) {
         var c = o.customerDetails || o.customer || {};
         var active = selectedOrderId === o.id || selectedOrderId === o.orderNumber ? " active" : "";
@@ -1876,16 +1970,83 @@
     });
   }
 
+  var ADMIN_IDLE_MS = 30 * 60 * 1000;
+  function adminIsIdle() {
+    var seen = Number(localStorage.getItem("nb-admin-active") || 0);
+    return !seen || Date.now() - seen > ADMIN_IDLE_MS;
+  }
+  if ($("orderSearch")) {
+    $("orderSearch").addEventListener("input", renderOrders);
+  }
+  if ($("btnExportOrders")) {
+    $("btnExportOrders").addEventListener("click", function () {
+      var list = filteredOrdersList();
+      downloadCsv(
+        "nastroblu-orders.csv",
+        ["OrderNumber", "Customer", "Email", "Phone", "TotalINR", "Status", "PaymentStatus", "Channel", "CreatedAt"],
+        list.map(function (o) {
+          var c = o.customerDetails || o.customer || {};
+          return [
+            o.orderNumber || o.id,
+            c.name || "",
+            c.email || "",
+            c.phone || "",
+            Number(o.total || 0),
+            o.status || "pending",
+            o.paymentStatus || "unpaid",
+            o.channel || "",
+            o.createdAt || "",
+          ];
+        })
+      );
+    });
+  }
+  if ($("btnExportCustomers")) {
+    $("btnExportCustomers").addEventListener("click", function () {
+      downloadCsv(
+        "nastroblu-customers.csv",
+        ["Name", "Email", "Phone", "Orders", "SpentINR", "Wishlist", "Active", "CreatedAt"],
+        customers.map(function (c) {
+          return [
+            c.name || "",
+            c.email || "",
+            c.phone || "",
+            Number(c.orderCount || 0),
+            Number(c.orderTotal || 0),
+            Number(c.wishlistCount || 0),
+            c.isActive ? "active" : "inactive",
+            c.createdAt || "",
+          ];
+        })
+      );
+    });
+  }
+
+  function touchAdmin() {
+    if (signedIn) localStorage.setItem("nb-admin-active", String(Date.now()));
+  }
+  ["click", "keydown"].forEach(function (evt) {
+    document.addEventListener(evt, touchAdmin);
+  });
+
   (async function boot() {
-    if (!token) return;
+    if (localStorage.getItem("nb-admin-active") && adminIsIdle()) {
+      localStorage.removeItem("nb-admin-active");
+      try {
+        await api("/auth/logout", { method: "POST" });
+      } catch (e) {}
+      return;
+    }
     try {
       var me = await api("/auth/me");
+      signedIn = true;
+      touchAdmin();
       $("adminEmail").textContent = me.admin.email;
       showApp(true);
       await loadProducts();
       fillSpecialProductSelect();
     } catch (err) {
-      token = "";
+      signedIn = false;
       localStorage.removeItem("nb-admin-token");
     }
   })();
