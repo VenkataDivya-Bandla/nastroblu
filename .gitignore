@@ -7,3 +7,4 @@ server/.env
 *.log
 *.zip
 *.bak
+youpi-pg.tar.gz
