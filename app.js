@@ -6,10 +6,14 @@
   var boot = window.NastroCatalogBoot;
   var cachedLive = boot ? boot.readCached() : null;
 
+  var seedCats = Array.isArray(seedCatalog.categories) ? seedCatalog.categories : [];
   var catalog = {
     categories:
-      (cachedLive && cachedLive.categories) ||
-      (Array.isArray(seedCatalog.categories) ? seedCatalog.categories : []),
+      seedCats.length
+        ? seedCats
+        : cachedLive && cachedLive.categories
+        ? cachedLive.categories
+        : [],
     products: cachedLive && Array.isArray(cachedLive.products) ? cachedLive.products : []
   };
   window.NASTRO_CATALOG = catalog;

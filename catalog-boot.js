@@ -1,7 +1,7 @@
 /* Early catalog prefetch + short-lived live API sessionStorage cache.
    Never stores stale products.js data; only caches verified /api/products responses. */
 (function (global) {
-  var CACHE_KEY = "nb_live_catalog_v1";
+  var CACHE_KEY = "nb_live_catalog_v2";
   var CACHE_TTL_MS = 5 * 60 * 1000;
   var inflight = null;
 

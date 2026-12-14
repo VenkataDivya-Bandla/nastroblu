@@ -98,7 +98,7 @@
  initialProducts.forEach(alignProductPrice);
  // Keep category metadata + live sessionStorage cache only (never stale products.js data)
  global.NASTRO_CATALOG = {
- categories: (cachedLive && cachedLive.categories) || seedCats,
+ categories: seedCats.length ? seedCats : (cachedLive && cachedLive.categories) || [],
  products: initialProducts,
  };
 

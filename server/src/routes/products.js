@@ -7,14 +7,15 @@ const { getPublicCatalog, invalidateCatalogCache } = require("../catalogCache");
 const router = express.Router();
 
 const CATEGORIES = [
- { id: "all", name: "All Products", icon: "✦" },
- { id: "produce", name: "Naturally Grown Produce", icon: "🌿" },
- { id: "oils", name: "Cold Pressed Oils", icon: "🫒" },
- { id: "spices", name: "Kerala Spices & Teas", icon: "🌶" },
- { id: "honey", name: "Honey", icon: "🍯" },
- { id: "dryfruits", name: "Kashmiri Dry Fruits", icon: "🥜" },
- { id: "sweets", name: "Traditional Sweets & Snacks", icon: "🍬" },
- { id: "ghee", name: "Dairy & Ghee", icon: "🧈" },
+ { id: "all", name: "All Products", icon: "all" },
+ { id: "produce", name: "Naturally Grown Produce", icon: "produce" },
+ { id: "squashes", name: "Nastro Blu Special Squashes", icon: "squash" },
+ { id: "oils", name: "Cold Pressed Oils", icon: "oilPress" },
+ { id: "spices", name: "Kerala Spices & Teas", icon: "chilli" },
+ { id: "honey", name: "Honey", icon: "honey" },
+ { id: "ghee", name: "Dairy & Ghee", icon: "milkBottle" },
+ { id: "dryfruits", name: "Kashmiri naturally grown Products", icon: "walnut" },
+ { id: "sweets", name: "Traditional Sweets & Snacks", icon: "kalakand" },
 ];
 
 const VALID_CATEGORY_IDS = new Set(

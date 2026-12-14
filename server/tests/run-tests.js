@@ -235,3 +235,21 @@ test("catalogCache caches public catalog hits, deduplicates in-flight loads, and
   assert.equal(loads, 2);
   invalidateCatalogCache();
 });
+
+test("products /meta/categories returns 9 custom SVG categories without emoji icons", async () => {
+  const app = express();
+  app.use("/api/products", productRoutes);
+  const srv = await startTestServer(app);
+  try {
+    const res = await fetch(`${srv.base}/api/products/meta/categories`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.categories.length, 9);
+    assert.deepEqual(
+      data.categories.map((c) => c.icon),
+      ["all", "produce", "squash", "oilPress", "chilli", "honey", "milkBottle", "walnut", "kalakand"]
+    );
+  } finally {
+    await srv.close();
+  }
+});
